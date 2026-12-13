@@ -24,7 +24,7 @@ impl Theme {
     }
     fn label(self) -> &'static str {
         match self {
-            Theme::Auto => "◐ Motyw: auto",
+            Theme::Auto => "Motyw: auto",
             Theme::Light => "☀ Motyw: jasny",
             Theme::Dark => "☾ Motyw: ciemny",
             Theme::Oled => "● Motyw: OLED",

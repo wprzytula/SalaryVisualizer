@@ -18,10 +18,21 @@ i natychmiastową, wizualną prezentacją zmian.
 - Benefity od pracodawcy (wartość i dopłata pracownika) — oskładkowane i opodatkowane, ale niewypłacane.
 - IKZE z limitem 1,2× lub 1,8× (działalność gospodarcza) prognozowanego przeciętnego wynagrodzenia;
   odliczenie od dochodu, a na ryczałcie od przychodu.
-- Wykresy: pasek składników, wykres pierścieniowy, kolumny miesiąc po miesiącu (próg 32%,
-  limit 30-krotności, wyczerpanie limitu kosztów autorskich), krzywa netto vs brutto z krańcową
-  „stopą zatrzymania”, porównanie form zatrudnienia; widok szczegółowy lub zgrupowany.
-- Porównanie uwzględnia płatny urlop na UoP (20/26 dni) i niepłatne dni wolne na zleceniu/B2B.
+- Stawka miesięczna lub godzinowa (stawka × liczba godzin) na zleceniu i B2B.
+- Wykresy: diagram przepływu pieniędzy (koszt → brutto → Urząd Skarbowy, NFZ, ZUS, GPW, na rękę),
+  pasek składników, wykres pierścieniowy, kolumny miesiąc po miesiącu (próg 32%, limit 30-krotności,
+  wyczerpanie limitu kosztów autorskich), krzywa netto vs brutto z krańcową „stopą zatrzymania”
+  i efektywną stopą danin; widok szczegółowy lub zgrupowany, przeciętny miesiąc lub cały rok;
+  dymki z kwotami po najechaniu.
+- Grupy: na rękę, benefity, emerytura — I filar (składka emerytalna), emerytura — III filar
+  (PPK, IKZE) i daniny (PIT, zdrowotna i składki ZUS, które nie budują kapitału emerytalnego).
+- Porównanie form zatrudnienia przy tym samym koszcie za dzień pracy albo przy tym samym rocznym
+  netto (ile musi kosztować każda forma); uwzględnia płatny urlop na UoP (20/26 dni) i niepłatne
+  dni wolne na zleceniu/B2B; koszt za dzień i za godzinę.
+- Dwa scenariusze obok siebie (np. obecna umowa i oferta B2B) z tabelą różnic.
+- Prognoza emerytalna: kapitał w I filarze (ZUS) i III filarze (PPK, IKZE) po N latach, w dzisiejszych
+  pieniądzach, oraz ile każdy złoty z pensji daje na koncie PPK/IKZE.
+- Eksport wykresów do SVG i tabel do CSV; wersja do druku; motyw jasny, ciemny i OLED (czysta czerń).
 - Stan zapisany w adresie (`#…`) — scenariusz można udostępnić linkiem.
 
 ## Uruchomienie
