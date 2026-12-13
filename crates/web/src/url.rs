@@ -2,6 +2,7 @@
 //! Wszystko zostaje w przeglądarce — bez serwera.
 
 use salary_core::b2b::{TaxForm, ZusStage};
+use salary_core::compare::CompareBasis;
 use salary_core::{IkzeLimit, Money, Rate, TaxYear};
 
 use crate::state::{Inputs, Mode};
@@ -61,6 +62,7 @@ pub fn to_hash(i: &Inputs) -> String {
         format!("b2h={}", b(i.b2b_hourly)),
         format!("b2r={}", zl(i.b2b_rate)),
         format!("hrs={}", i.hours),
+        format!("cb={}", if i.compare_basis == CompareBasis::SameNet { "n" } else { "k" }),
         format!("bn={}", zl(e.benefits)),
         format!("bd={}", zl(e.benefit_copay)),
         format!("ikze={}", b(i.ikze.enabled)),
@@ -132,6 +134,7 @@ pub fn from_hash(hash: &str) -> Inputs {
             "zlr" => i.zl_rate = money().unwrap_or(i.zl_rate).clamp_non_negative(),
             "b2h" => i.b2b_hourly = flag(),
             "b2r" => i.b2b_rate = money().unwrap_or(i.b2b_rate).clamp_non_negative(),
+            "cb" => i.compare_basis = if v == "n" { CompareBasis::SameNet } else { CompareBasis::SameCost },
             "hrs" => i.hours = v.parse().unwrap_or(i.hours).min(744),
             "bn" => i.emp.benefits = money().unwrap_or_default().clamp_non_negative(),
             "bd" => i.emp.benefit_copay = money().unwrap_or_default().clamp_non_negative(),

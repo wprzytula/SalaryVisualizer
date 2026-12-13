@@ -2,7 +2,7 @@
 
 use salary_core::b2b::{self, B2bInput};
 use salary_core::employment::{self, EmploymentContract, EmploymentInput};
-use salary_core::compare::{self, CompareInput, CompareRow};
+use salary_core::compare::{self, CompareBasis, CompareInput, CompareRow};
 use salary_core::b2b::TaxForm;
 use salary_core::{IkzeInput, IkzeLimit, Money, Rate, TaxYear, YearBreakdown};
 
@@ -44,6 +44,8 @@ pub struct Inputs {
     pub grouped: bool,
     /// Pasek i pierścień: wartości roczne zamiast przeciętnego miesiąca.
     pub yearly: bool,
+    /// Porównanie przy tym samym koszcie albo tym samym netto.
+    pub compare_basis: CompareBasis,
     /// Zlecenie: stawka godzinowa zamiast miesięcznej.
     pub zl_hourly: bool,
     /// Zlecenie: stawka brutto za godzinę.
@@ -72,6 +74,7 @@ impl Default for Inputs {
             compare_lump_rate: Rate::pct(12),
             grouped: false,
             yearly: false,
+            compare_basis: CompareBasis::SameCost,
             zl_hourly: false,
             zl_rate: Money::zl(60),
             b2b_hourly: false,
@@ -145,6 +148,7 @@ impl Inputs {
                 pto_days: self.pto_days,
                 days_off: self.b2b_days_off,
                 b2b_forms: &forms,
+                basis: self.compare_basis,
             },
             self.year.params(),
         )

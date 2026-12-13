@@ -457,7 +457,16 @@ fn CompareControls() -> impl IntoView {
     let inputs = expect_context::<RwSignal<Inputs>>();
     view! {
         <section>
-            <h3>"Porównanie przy tym samym koszcie pracodawcy"</h3>
+            <h3>"Porównanie"</h3>
+            <Choice
+                label="Porównaj przy"
+                options=vec![
+                    (salary_core::compare::CompareBasis::SameCost, "tym samym koszcie".to_string()),
+                    (salary_core::compare::CompareBasis::SameNet, "tym samym netto".to_string()),
+                ]
+                value=field(inputs, |i| i.compare_basis)
+                on_change=setter(inputs, |i, b| i.compare_basis = b)
+            />
             <Slider
                 label="Brutto na umowie o pracę"
                 value=field(inputs, |i| money_to_f64(i.emp.gross))
