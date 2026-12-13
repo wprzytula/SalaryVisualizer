@@ -6,6 +6,7 @@ use salary_core::{Component, Group, Money, YearBreakdown};
 use super::charts::curve::{CurvePoint, NetCurve};
 use super::charts::donut::Donut;
 use super::charts::monthly::MonthlyChart;
+use super::charts::sankey::Sankey;
 use super::charts::stacked_bar::StackedBar;
 use super::charts::{fmt_pct, group_segments, has_employer, pct, segments};
 use super::controls::Choice;
@@ -63,6 +64,23 @@ pub fn Results() -> impl IntoView {
     view! {
         <div class="results">
             <SummaryCards year=year is_b2b=is_b2b />
+            <section class="card">
+                <h2>
+                    {move || {
+                        if yearly.get() {
+                            "Dokąd płyną pieniądze — cały rok"
+                        } else {
+                            "Dokąd płyną pieniądze — przeciętny miesiąc"
+                        }
+                    }}
+                </h2>
+                <Sankey
+                    components=avg
+                    source_label=Signal::derive(move || {
+                        if is_b2b.get() { "Przychód z faktur" } else { "Koszt pracodawcy" }
+                    })
+                />
+            </section>
             <section class="card">
                 <div class="card-head">
                     <h2>
@@ -179,7 +197,8 @@ fn SummaryCards(#[prop(into)] year: Signal<YearBreakdown>, #[prop(into)] is_b2b:
     let share_sub = Signal::derive(move || {
         year.with(|y| {
             let tax = y.group(Group::Tax);
-            format!("daniny: {} kosztu ({} zł/rok)", fmt_pct(pct(tax, y.total_cost())), tax.fmt_pl_zl())
+            let of = if is_b2b.get() { "przychodu" } else { "kosztu" };
+            format!("daniny: {} {of} ({} zł/rok)", fmt_pct(pct(tax, y.total_cost())), tax.fmt_pl_zl())
         })
     });
     view! {

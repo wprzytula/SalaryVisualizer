@@ -3,6 +3,7 @@
 pub mod curve;
 pub mod donut;
 pub mod monthly;
+pub mod sankey;
 pub mod stacked_bar;
 
 use salary_core::{Component, Group, Money, Payer};

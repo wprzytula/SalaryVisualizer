@@ -311,3 +311,15 @@ button.mini:disabled { opacity: 0.5; cursor: default; }
   white-space: nowrap;
 }
 .theme-btn:hover { color: var(--text); }
+
+/* Sankey */
+.sankey { margin-top: 0.5rem; }
+.sankey-link { opacity: 0.38; transition: opacity 0.1s; }
+.sankey-link:hover { opacity: 0.65; }
+.sankey-node { fill: var(--muted); }
+.sankey-label { font-size: 13px; font-weight: 600; fill: var(--text); }
+.sankey-amount { font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.halo { paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+.sankey-icon { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sankey-dest { cursor: default; }
+.sankey-dest:hover text.sankey-label { text-decoration: underline; }
