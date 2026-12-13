@@ -1692,6 +1692,7 @@ dependencies = [
  "console_error_panic_hook",
  "leptos",
  "salary-core",
+ "web-sys",
 ]
 
 [[package]]

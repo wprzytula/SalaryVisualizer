@@ -1,0 +1,273 @@
+//! Wyniki dla jednej formy zatrudnienia: podsumowanie, wykresy, tabela.
+
+use leptos::prelude::*;
+use salary_core::{Component, Money, YearBreakdown};
+
+use super::charts::curve::{CurvePoint, NetCurve};
+use super::charts::donut::Donut;
+use super::charts::monthly::MonthlyChart;
+use super::charts::stacked_bar::StackedBar;
+use super::charts::{fmt_pct, has_employer, pct, segments};
+use crate::i18n::pl;
+use crate::state::{Inputs, Mode};
+
+/// Roczne sumy podzielone przez 12 — „przeciętny miesiąc”.
+fn monthly_avg(year: &YearBreakdown) -> Vec<Component> {
+    year.totals().into_iter().map(|c| Component { amount: c.amount.mul_frac(1, 12), ..c }).collect()
+}
+
+#[component]
+pub fn Results() -> impl IntoView {
+    let inputs = expect_context::<RwSignal<Inputs>>();
+    let year = Memo::new(move |_| inputs.with(|i| i.compute()));
+    let is_b2b = Memo::new(move |_| inputs.with(|i| i.is_b2b()));
+    let with_payer = Signal::derive(move || year.with(|y| has_employer(&y.totals())));
+    let avg = Memo::new(move |_| year.with(monthly_avg));
+    let segs = Signal::derive(move || avg.with(|a| segments(a, with_payer.get())));
+
+    let curve = Memo::new(move |_| {
+        inputs.with(|i| {
+            let current = if i.is_b2b() { i.b2b.revenue } else { i.emp.gross };
+            let max = (current.as_f64_zl() * 2.0).max(20_000.0);
+            let n = 80;
+            (0..=n)
+                .map(|k| {
+                    let x = max * k as f64 / n as f64;
+                    let mut j = i.clone();
+                    let m = Money::grosze((x * 100.0) as i64);
+                    if j.is_b2b() {
+                        j.b2b.revenue = m;
+                    } else {
+                        j.emp.gross = m;
+                    }
+                    let y = j.compute();
+                    CurvePoint { x, net: y.net().as_f64_zl() / 12.0, cost: y.total_cost().as_f64_zl() / 12.0 }
+                })
+                .collect::<Vec<_>>()
+        })
+    });
+    let current_x = Signal::derive(move || {
+        inputs.with(|i| if i.is_b2b() { i.b2b.revenue } else { i.emp.gross }.as_f64_zl())
+    });
+
+    view! {
+        <div class="results">
+            <SummaryCards year=year is_b2b=is_b2b />
+            <section class="card">
+                <h2>"Na co idą pieniądze — przeciętny miesiąc"</h2>
+                <p class="sub">
+                    {move || {
+                        if is_b2b.get() {
+                            "Cały pasek to Twój miesięczny przychód z faktur."
+                        } else {
+                            "Cały pasek to całkowity koszt pracodawcy (brutto + składki pracodawcy)."
+                        }
+                    }}
+                </p>
+                <StackedBar segments=segs />
+            </section>
+            <div class="row">
+                <section class="card">
+                    <h2>"Struktura"</h2>
+                    <Donut
+                        segments=segs
+                        center_label=Signal::derive(|| "na rękę".to_string())
+                        center_value=Signal::derive(move || {
+                            year.with(|y| fmt_pct(pct(y.net(), y.total_cost())))
+                        })
+                    />
+                </section>
+                <section class="card grow">
+                    <h2>"Miesiąc po miesiącu"</h2>
+                    <p class="sub">
+                        "32% — próg podatkowy przekroczony; 30× — osiągnięty limit składek emerytalno-rentowych."
+                    </p>
+                    <MonthlyChart year=year with_payer=with_payer />
+                </section>
+            </div>
+            <section class="card">
+                <h2>"Na rękę a wysokość wynagrodzenia"</h2>
+                <NetCurve
+                    points=curve
+                    current_x=current_x
+                    x_label=if inputs.with_untracked(|i| i.mode == Mode::B2b) {
+                        "Przychód miesięcznie"
+                    } else {
+                        "Brutto miesięcznie"
+                    }
+                />
+            </section>
+            <MonthTable year=year with_payer=with_payer />
+        </div>
+    }
+}
+
+#[component]
+fn SummaryCards(#[prop(into)] year: Signal<YearBreakdown>, #[prop(into)] is_b2b: Signal<bool>) -> impl IntoView {
+    let card = |label: &'static str, value: Signal<String>, sub: Signal<String>, class: &'static str| {
+        view! {
+            <div class=format!("stat {class}")>
+                <div class="stat-label">{label}</div>
+                <div class="stat-value">{value}</div>
+                <div class="stat-sub">{sub}</div>
+            </div>
+        }
+    };
+    let net_m = Signal::derive(move || year.with(|y| format!("{} zł", y.net().mul_frac(1, 12).fmt_pl())));
+    let net_y = Signal::derive(move || year.with(|y| format!("rocznie {} zł", y.net().fmt_pl_zl())));
+    let first = Signal::derive(move || {
+        year.with(|y| {
+            let a = y.months[0].net();
+            let b = y.months[11].net();
+            if a == b { format!("{} zł", a.fmt_pl_zl()) } else { format!("{} → {} zł", a.fmt_pl_zl(), b.fmt_pl_zl()) }
+        })
+    });
+    let cost_m = Signal::derive(move || year.with(|y| format!("{} zł", y.total_cost().mul_frac(1, 12).fmt_pl())));
+    let cost_sub = Signal::derive(move || {
+        year.with(|y| {
+            if is_b2b.get() {
+                format!("rocznie {} zł", y.total_cost().fmt_pl_zl())
+            } else {
+                format!("brutto {} zł", y.gross().mul_frac(1, 12).fmt_pl())
+            }
+        })
+    });
+    let share = Signal::derive(move || year.with(|y| fmt_pct(pct(y.net(), y.total_cost()))));
+    let share_sub = Signal::derive(move || {
+        year.with(|y| {
+            let state = y.amount(salary_core::ComponentKind::Pit) + y.amount(salary_core::ComponentKind::Health);
+            format!("PIT + NFZ: {} zł/rok", state.fmt_pl_zl())
+        })
+    });
+    view! {
+        <div class="stats">
+            {card("Na rękę — średnio miesięcznie", net_m, net_y, "primary")}
+            {card(
+                "Na rękę: styczeń → grudzień",
+                first,
+                Signal::derive(move || {
+                    year.with(|y| {
+                        let min = y.months.iter().map(|m| m.net()).min().unwrap_or_default();
+                        let max = y.months.iter().map(|m| m.net()).max().unwrap_or_default();
+                        if min == max {
+                            "takie samo co miesiąc".to_string()
+                        } else {
+                            format!("od {} do {} zł", min.fmt_pl_zl(), max.fmt_pl_zl())
+                        }
+                    })
+                }),
+                "",
+            )}
+            {move || {
+                card(
+                    if is_b2b.get() { "Przychód miesięcznie" } else { "Koszt pracodawcy miesięcznie" },
+                    cost_m,
+                    cost_sub,
+                    "",
+                )
+            }}
+            {move || {
+                card(
+                    if is_b2b.get() { "Udział netto w przychodzie" } else { "Udział netto w koszcie" },
+                    share,
+                    share_sub,
+                    "",
+                )
+            }}
+        </div>
+    }
+}
+
+#[component]
+fn MonthTable(#[prop(into)] year: Signal<YearBreakdown>, #[prop(into)] with_payer: Signal<bool>) -> impl IntoView {
+    view! {
+        <section class="card">
+            <details>
+                <summary>
+                    <h2>"Tabela miesięczna"</h2>
+                </summary>
+                <div class="table-wrap">
+                    {move || {
+                        let y = year.get();
+                        let wp = with_payer.get();
+                        let totals = y.totals();
+                        let header = pl::MONTHS
+                            .iter()
+                            .map(|m| view! { <th>{*m}</th> })
+                            .collect_view();
+                        let detail_row = |label: &'static str, f: fn(&salary_core::TaxDetails) -> Money| {
+                            let cells = y
+                                .months
+                                .iter()
+                                .map(|m| view! { <td>{f(&m.details).fmt_pl()}</td> })
+                                .collect_view();
+                            let sum = f(&y.details_sum());
+                            view! {
+                                <tr class="detail">
+                                    <th>{label}</th>
+                                    {cells}
+                                    <td class="sum">{sum.fmt_pl()}</td>
+                                </tr>
+                            }
+                        };
+                        let rows = totals
+                            .iter()
+                            .map(|t| {
+                                let cells = y
+                                    .months
+                                    .iter()
+                                    .map(|m| view! { <td>{m.amount_by(t.kind, t.payer).fmt_pl()}</td> })
+                                    .collect_view();
+                                view! {
+                                    <tr>
+                                        <th>{pl::component(t.kind, t.payer, wp)}</th>
+                                        {cells}
+                                        <td class="sum">{t.amount.fmt_pl()}</td>
+                                    </tr>
+                                }
+                            })
+                            .collect_view();
+                        let gross_cells = y
+                            .months
+                            .iter()
+                            .map(|m| view! { <td>{m.gross.fmt_pl()}</td> })
+                            .collect_view();
+                        let total_cells = y
+                            .months
+                            .iter()
+                            .map(|m| view! { <td>{m.total_cost().fmt_pl()}</td> })
+                            .collect_view();
+                        view! {
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th></th>
+                                        {header}
+                                        <th>"Rok"</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr class="strong">
+                                        <th>"Brutto / przychód"</th>
+                                        {gross_cells}
+                                        <td class="sum">{y.gross().fmt_pl()}</td>
+                                    </tr>
+                                    {rows}
+                                    <tr class="strong">
+                                        <th>"Koszt całkowity"</th>
+                                        {total_cells}
+                                        <td class="sum">{y.total_cost().fmt_pl()}</td>
+                                    </tr>
+                                    {detail_row("Koszty uzyskania (zwykłe)", |d| d.kup_standard)}
+                                    {detail_row("Koszty autorskie 50%", |d| d.kup_creative)}
+                                    {detail_row("Przychód zwolniony (ulga dla młodych)", |d| d.exempt_revenue)}
+                                    {detail_row("Podstawa opodatkowania", |d| d.tax_base)}
+                                </tbody>
+                            </table>
+                        }
+                    }}
+                </div>
+            </details>
+        </section>
+    }
+}

@@ -1,0 +1,378 @@
+//! Panel ustawień — zależny od trybu (UoP / zlecenie / B2B / porównanie).
+
+use leptos::prelude::*;
+use salary_core::b2b::{LUMP_RATES, TaxForm, ZusStage};
+use salary_core::{Money, Rate, TaxYear};
+
+use super::controls::{Choice, Slider, Toggle};
+use crate::i18n::pl;
+use crate::state::{Inputs, Mode};
+
+fn money_to_f64(m: Money) -> f64 {
+    m.as_f64_zl()
+}
+fn f64_to_money(v: f64) -> Money {
+    Money::grosze((v * 100.0).round() as i64)
+}
+fn rate_to_pct(r: Rate) -> f64 {
+    r.0 as f64 / 100.0
+}
+fn pct_to_rate(v: f64) -> Rate {
+    Rate((v * 100.0).round().max(0.0) as u32)
+}
+
+/// Sygnał tylko-do-odczytu z pola stanu.
+fn field<T>(inputs: RwSignal<Inputs>, get: impl Fn(&Inputs) -> T + Send + Sync + 'static) -> Signal<T>
+where
+    T: Clone + Send + Sync + 'static,
+{
+    Signal::derive(move || inputs.with(|i| get(i)))
+}
+
+/// Callback zapisujący wartość do stanu.
+fn setter<T: 'static>(inputs: RwSignal<Inputs>, set: impl Fn(&mut Inputs, T) + Send + Sync + 'static) -> Callback<T>
+where
+    T: Send + Sync,
+{
+    Callback::new(move |v: T| inputs.update(|i| set(i, v)))
+}
+
+#[component]
+pub fn InputsPanel() -> impl IntoView {
+    let inputs = expect_context::<RwSignal<Inputs>>();
+    let mode = field(inputs, |i| i.mode);
+
+    view! {
+        <aside class="panel inputs">
+            <Choice
+                label="Rok podatkowy"
+                options=TaxYear::ALL.iter().map(|y| (*y, y.number().to_string())).collect()
+                value=field(inputs, |i| i.year)
+                on_change=setter(inputs, |i, y| i.year = y)
+            />
+            {move || match mode.get() {
+                Mode::Uop => view! { <EmploymentControls zlecenie=false /> }.into_any(),
+                Mode::Zlecenie => view! { <EmploymentControls zlecenie=true /> }.into_any(),
+                Mode::B2b => view! { <B2bControls /> }.into_any(),
+                Mode::Compare => view! { <CompareControls /> }.into_any(),
+            }}
+        </aside>
+    }
+}
+
+#[component]
+fn EmploymentControls(zlecenie: bool) -> impl IntoView {
+    let inputs = expect_context::<RwSignal<Inputs>>();
+    let ppk_off = field(inputs, |i| !i.emp.ppk || (i.mode == Mode::Zlecenie && i.emp.student));
+    let student = field(inputs, |i| i.emp.student);
+    view! {
+        <section>
+            <h3>"Wynagrodzenie"</h3>
+            <Slider
+                label="Brutto miesięcznie"
+                value=field(inputs, |i| money_to_f64(i.emp.gross))
+                on_change=setter(inputs, |i, v| i.emp.gross = f64_to_money(v))
+                min=0.0
+                max=60_000.0
+                step=100.0
+            />
+            <Slider
+                label="Udział pracy twórczej (koszty autorskie 50%)"
+                value=field(inputs, |i| rate_to_pct(i.emp.creative_share))
+                on_change=setter(inputs, |i, v| i.emp.creative_share = pct_to_rate(v))
+                min=0.0
+                max=100.0
+                step=5.0
+                unit="%"
+                hint="Część wynagrodzenia za przeniesienie praw autorskich. Roczny limit kosztów: 120 000 zł."
+            />
+        </section>
+        <section>
+            <h3>"Podatek"</h3>
+            <Toggle
+                label="PIT-2 (kwota zmniejszająca 300 zł/mies.)"
+                value=field(inputs, |i| i.emp.pit2)
+                on_change=setter(inputs, |i, v| i.emp.pit2 = v)
+            />
+            {(!zlecenie)
+                .then(|| {
+                    view! {
+                        <Toggle
+                            label="Dojazd z innej miejscowości (KUP 300 zł)"
+                            value=field(inputs, |i| i.emp.commuting)
+                            on_change=setter(inputs, |i, v| i.emp.commuting = v)
+                        />
+                    }
+                })}
+            <Toggle
+                label="Ulga dla młodych (do 26 lat)"
+                value=field(inputs, |i| i.emp.under26)
+                on_change=setter(inputs, |i, v| i.emp.under26 = v)
+                hint="Zwolnienie z PIT przychodów do 85 528 zł rocznie."
+            />
+        </section>
+        {zlecenie
+            .then(|| {
+                view! {
+                    <section>
+                        <h3>"Zlecenie"</h3>
+                        <Toggle
+                            label="Student / uczeń do 26 lat (bez ZUS i PIT)"
+                            value=student
+                            on_change=setter(inputs, |i, v| i.emp.student = v)
+                        />
+                        <Toggle
+                            label="Dobrowolna składka chorobowa"
+                            value=field(inputs, |i| i.emp.sickness_voluntary)
+                            on_change=setter(inputs, |i, v| i.emp.sickness_voluntary = v)
+                            disabled=student
+                        />
+                    </section>
+                }
+            })}
+        <section>
+            <h3>"PPK"</h3>
+            <Toggle
+                label="Uczestniczę w PPK"
+                value=field(inputs, |i| i.emp.ppk)
+                on_change=setter(inputs, |i, v| i.emp.ppk = v)
+                disabled=student
+            />
+            <Slider
+                label="Wpłata pracownika"
+                value=field(inputs, |i| rate_to_pct(i.emp.ppk_worker))
+                on_change=setter(inputs, |i, v| i.emp.ppk_worker = pct_to_rate(v))
+                min=0.5
+                max=4.0
+                step=0.5
+                unit="%"
+                disabled=ppk_off
+            />
+            <Slider
+                label="Wpłata pracodawcy"
+                value=field(inputs, |i| rate_to_pct(i.emp.ppk_employer))
+                on_change=setter(inputs, |i, v| i.emp.ppk_employer = pct_to_rate(v))
+                min=1.5
+                max=4.0
+                step=0.5
+                unit="%"
+                disabled=ppk_off
+                hint="Wpłata pracodawcy jest przychodem pracownika — zwiększa podatek."
+            />
+        </section>
+        <section>
+            <h3>"Pracodawca"</h3>
+            <Slider
+                label="Składka wypadkowa"
+                value=field(inputs, |i| rate_to_pct(i.emp.accident_rate))
+                on_change=setter(inputs, |i, v| i.emp.accident_rate = pct_to_rate(v))
+                min=0.67
+                max=3.33
+                step=0.01
+                unit="%"
+            />
+        </section>
+    }
+}
+
+#[component]
+fn B2bControls() -> impl IntoView {
+    let inputs = expect_context::<RwSignal<Inputs>>();
+    let is_lump = field(inputs, |i| matches!(i.b2b.form, TaxForm::Lump(_)));
+    let form_kind = field(inputs, |i| match i.b2b.form {
+        TaxForm::Lump(_) => 2u8,
+        TaxForm::Linear => 1,
+        TaxForm::Scale => 0,
+    });
+    view! {
+        <section>
+            <h3>"Działalność"</h3>
+            <Slider
+                label="Przychód miesięcznie (netto z faktur)"
+                value=field(inputs, |i| money_to_f64(i.b2b.revenue))
+                on_change=setter(inputs, |i, v| i.b2b.revenue = f64_to_money(v))
+                min=0.0
+                max=80_000.0
+                step=100.0
+            />
+            <Slider
+                label="Koszty miesięcznie"
+                value=field(inputs, |i| money_to_f64(i.b2b.costs))
+                on_change=setter(inputs, |i, v| i.b2b.costs = f64_to_money(v))
+                min=0.0
+                max=20_000.0
+                step=50.0
+                hint="Przy ryczałcie koszty nie obniżają podatku, ale nadal je ponosisz."
+            />
+        </section>
+        <section>
+            <h3>"Forma opodatkowania"</h3>
+            <Choice
+                label=""
+                options=vec![(0u8, "Skala".into()), (1, "Liniowy".into()), (2, "Ryczałt".into())]
+                value=form_kind
+                on_change=setter(
+                    inputs,
+                    |i, k| {
+                        i.b2b.form = match k {
+                            0 => TaxForm::Scale,
+                            1 => TaxForm::Linear,
+                            _ => TaxForm::Lump(Rate::pct(12)),
+                        }
+                    },
+                )
+            />
+            <Show when=move || is_lump.get()>
+                <label class="control select">
+                    <span class="label">"Stawka ryczałtu"</span>
+                    <select on:change=move |ev| {
+                        let idx: usize = event_target_value(&ev).parse().unwrap_or(3);
+                        inputs.update(|i| i.b2b.form = TaxForm::Lump(LUMP_RATES[idx]));
+                    }>
+                        {LUMP_RATES
+                            .iter()
+                            .enumerate()
+                            .map(|(idx, r)| {
+                                let r = *r;
+                                view! {
+                                    <option
+                                        value=idx.to_string()
+                                        selected=move || inputs.with(|i| i.b2b.form == TaxForm::Lump(r))
+                                    >
+                                        {r.fmt_pl()}
+                                    </option>
+                                }
+                            })
+                            .collect_view()}
+                    </select>
+                </label>
+            </Show>
+        </section>
+        <section>
+            <h3>"ZUS"</h3>
+            <Choice
+                label=""
+                options=[ZusStage::Start, ZusStage::Preferential, ZusStage::Full]
+                    .into_iter()
+                    .map(|s| (s, pl::zus_stage(s).to_string()))
+                    .collect()
+                value=field(inputs, |i| i.b2b.zus)
+                on_change=setter(inputs, |i, s| i.b2b.zus = s)
+            />
+            <Toggle
+                label="Dobrowolna składka chorobowa"
+                value=field(inputs, |i| i.b2b.sickness)
+                on_change=setter(inputs, |i, v| i.b2b.sickness = v)
+            />
+        </section>
+    }
+}
+
+#[component]
+fn CompareControls() -> impl IntoView {
+    let inputs = expect_context::<RwSignal<Inputs>>();
+    view! {
+        <section>
+            <h3>"Porównanie przy tym samym koszcie pracodawcy"</h3>
+            <Slider
+                label="Brutto na umowie o pracę"
+                value=field(inputs, |i| money_to_f64(i.emp.gross))
+                on_change=setter(inputs, |i, v| i.emp.gross = f64_to_money(v))
+                min=0.0
+                max=60_000.0
+                step=100.0
+            />
+            <Choice
+                label="Wymiar urlopu (UoP)"
+                options=vec![(20u32, "20 dni".into()), (26, "26 dni".into())]
+                value=field(inputs, |i| i.pto_days)
+                on_change=setter(inputs, |i, d| i.pto_days = d)
+            />
+            <Slider
+                label="B2B: niepłatne dni wolne w roku"
+                value=field(inputs, |i| i.b2b_days_off as f64)
+                on_change=setter(inputs, |i, v: f64| i.b2b_days_off = v.round().max(0.0) as u32)
+                min=0.0
+                max=60.0
+                step=1.0
+                unit="dni"
+                hint="Urlop i choroba, za które na B2B nie wystawisz faktury."
+            />
+            <Slider
+                label="Udział pracy twórczej (UoP i zlecenie)"
+                value=field(inputs, |i| rate_to_pct(i.emp.creative_share))
+                on_change=setter(inputs, |i, v| i.emp.creative_share = pct_to_rate(v))
+                min=0.0
+                max=100.0
+                step=5.0
+                unit="%"
+            />
+        </section>
+        <section>
+            <h3>"B2B"</h3>
+            <Slider
+                label="Koszty firmy miesięcznie"
+                value=field(inputs, |i| money_to_f64(i.b2b.costs))
+                on_change=setter(inputs, |i, v| i.b2b.costs = f64_to_money(v))
+                min=0.0
+                max=20_000.0
+                step=50.0
+            />
+            <label class="control select">
+                <span class="label">"Stawka ryczałtu do porównania"</span>
+                <select on:change=move |ev| {
+                    let idx: usize = event_target_value(&ev).parse().unwrap_or(3);
+                    inputs.update(|i| i.compare_lump_rate = LUMP_RATES[idx]);
+                }>
+                    {LUMP_RATES
+                        .iter()
+                        .enumerate()
+                        .map(|(idx, r)| {
+                            let r = *r;
+                            view! {
+                                <option
+                                    value=idx.to_string()
+                                    selected=move || inputs.with(|i| i.compare_lump_rate == r)
+                                >
+                                    {r.fmt_pl()}
+                                </option>
+                            }
+                        })
+                        .collect_view()}
+                </select>
+            </label>
+            <Choice
+                label="Etap ZUS"
+                options=[ZusStage::Start, ZusStage::Preferential, ZusStage::Full]
+                    .into_iter()
+                    .map(|s| (s, pl::zus_stage(s).to_string()))
+                    .collect()
+                value=field(inputs, |i| i.b2b.zus)
+                on_change=setter(inputs, |i, s| i.b2b.zus = s)
+            />
+            <Toggle
+                label="Dobrowolna składka chorobowa"
+                value=field(inputs, |i| i.b2b.sickness)
+                on_change=setter(inputs, |i, v| i.b2b.sickness = v)
+            />
+        </section>
+        <section>
+            <h3>"Pozostałe (UoP i zlecenie)"</h3>
+            <Toggle
+                label="PIT-2"
+                value=field(inputs, |i| i.emp.pit2)
+                on_change=setter(inputs, |i, v| i.emp.pit2 = v)
+            />
+            <Toggle
+                label="Uczestniczę w PPK"
+                value=field(inputs, |i| i.emp.ppk)
+                on_change=setter(inputs, |i, v| i.emp.ppk = v)
+            />
+            <Toggle
+                label="Ulga dla młodych (do 26 lat)"
+                value=field(inputs, |i| i.emp.under26)
+                on_change=setter(inputs, |i, v| i.emp.under26 = v)
+            />
+        </section>
+    }
+}

@@ -3,6 +3,7 @@
 
 pub mod b2b;
 pub mod breakdown;
+pub mod compare;
 pub mod employment;
 pub mod money;
 pub mod params;
