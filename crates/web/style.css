@@ -349,3 +349,18 @@ details summary .export { margin-left: 0.75rem; vertical-align: middle; }
 }
 :root[data-theme="oled"] .tooltip { border: 1px solid #333; }
 .derived { font-size: 0.85rem; font-weight: 600; margin: -0.3rem 0 0.8rem; font-variant-numeric: tabular-nums; }
+
+/* scenariusze */
+.results-col { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+.scenario-switch { margin-bottom: 0.75rem; display: flex; flex-direction: column; gap: 0.4rem; }
+.scen-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.add-scenario { width: 100%; padding: 0.4rem; }
+.scen-tabs button.active { background: var(--accent-2); }
+.tag { display: inline-block; font-weight: 700; font-size: 0.72rem; color: #fff; border-radius: 4px; padding: 0 0.35rem; margin: 0 0.3rem 0 0; }
+.tag.a { background: var(--accent); }
+.tag.b { background: var(--accent-2); }
+.scenario-table td.diff { font-weight: 600; }
+.scenario-table td.diff.better { color: #2e9d5b; }
+.scenario-table td.diff.worse { color: #c0444f; }
+.scenario-table th:first-child { text-align: left; }
+.scenario-card .compare-bars { margin-bottom: 0.75rem; }

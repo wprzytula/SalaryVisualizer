@@ -147,15 +147,25 @@ pub fn from_hash(hash: &str) -> Inputs {
     i
 }
 
-pub fn read() -> Inputs {
+/// Scenariusz A i opcjonalny B; w adresie oddzielone znakiem „~”.
+pub fn read() -> (Inputs, Option<Inputs>) {
     let hash = web_sys::window().and_then(|w| w.location().hash().ok()).unwrap_or_default();
-    from_hash(&hash)
+    let hash = hash.trim_start_matches('#');
+    match hash.split_once('~') {
+        Some((a, b)) => (from_hash(a), Some(from_hash(b))),
+        None => (from_hash(hash), None),
+    }
 }
 
-pub fn write(i: &Inputs) {
+pub fn write(a: &Inputs, b: Option<&Inputs>) {
+    let mut h = format!("#{}", to_hash(a));
+    if let Some(b) = b {
+        h.push('~');
+        h.push_str(&to_hash(b));
+    }
     if let Some(w) = web_sys::window() {
-        if let Ok(h) = w.history() {
-            let _ = h.replace_state_with_url(&wasm_bindgen_null(), "", Some(&format!("#{}", to_hash(i))));
+        if let Ok(hist) = w.history() {
+            let _ = hist.replace_state_with_url(&wasm_bindgen_null(), "", Some(&h));
         }
     }
 }

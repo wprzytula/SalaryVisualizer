@@ -21,8 +21,9 @@ pub enum Dest {
 }
 
 impl Dest {
+    /// Kolejność z góry na dół: najpierw to, co płaci też pracodawca, a „na rękę” — to, co zostaje — na dole.
     pub const ALL: [Dest; 8] =
-        [Dest::Pocket, Dest::Benefits, Dest::ZusPension, Dest::Gpw, Dest::ZusOther, Dest::Nfz, Dest::Us, Dest::Costs];
+        [Dest::Benefits, Dest::ZusPension, Dest::Gpw, Dest::ZusOther, Dest::Nfz, Dest::Us, Dest::Costs, Dest::Pocket];
 
     pub fn of(kind: K) -> Dest {
         match kind {

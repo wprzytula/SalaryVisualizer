@@ -44,6 +44,7 @@ pub fn InputsPanel() -> impl IntoView {
 
     view! {
         <aside class="panel inputs">
+            <super::scenarios::ScenarioSwitch />
             <Choice
                 label="Rok podatkowy"
                 options=TaxYear::ALL.iter().map(|y| (*y, y.number().to_string())).collect()
