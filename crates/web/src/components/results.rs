@@ -1,7 +1,7 @@
 //! Wyniki dla jednej formy zatrudnienia: podsumowanie, wykresy, tabela.
 
 use leptos::prelude::*;
-use salary_core::{Component, Money, YearBreakdown};
+use salary_core::{Component, Group, Money, YearBreakdown};
 
 use super::charts::curve::{CurvePoint, NetCurve};
 use super::charts::donut::Donut;
@@ -23,7 +23,8 @@ pub fn Results() -> impl IntoView {
     let year = Memo::new(move |_| inputs.with(|i| i.compute()));
     let is_b2b = Memo::new(move |_| inputs.with(|i| i.is_b2b()));
     let with_payer = Signal::derive(move || year.with(|y| has_employer(&y.totals())));
-    let avg = Memo::new(move |_| year.with(monthly_avg));
+    let yearly = Signal::derive(move || inputs.with(|i| i.yearly));
+    let avg = Memo::new(move |_| year.with(|y| if yearly.get() { y.totals() } else { monthly_avg(y) }));
     let grouped = Signal::derive(move || inputs.with(|i| i.grouped));
     let segs = Signal::derive(move || {
         avg.with(|a| if grouped.get() { group_segments(a) } else { segments(a, with_payer.get()) })
@@ -45,7 +46,12 @@ pub fn Results() -> impl IntoView {
                         j.emp.gross = m;
                     }
                     let y = j.compute();
-                    CurvePoint { x, net: y.net().as_f64_zl() / 12.0, cost: y.total_cost().as_f64_zl() / 12.0 }
+                    CurvePoint {
+                        x,
+                        net: y.net().as_f64_zl() / 12.0,
+                        cost: y.total_cost().as_f64_zl() / 12.0,
+                        tax: y.group(Group::Tax).as_f64_zl() / 12.0,
+                    }
                 })
                 .collect::<Vec<_>>()
         })
@@ -59,13 +65,29 @@ pub fn Results() -> impl IntoView {
             <SummaryCards year=year is_b2b=is_b2b />
             <section class="card">
                 <div class="card-head">
-                    <h2>"Na co idą pieniądze — przeciętny miesiąc"</h2>
-                    <Choice
-                        label=""
-                        options=vec![(false, "Szczegółowo".to_string()), (true, "Zgrupowane".to_string())]
-                        value=grouped
-                        on_change=Callback::new(move |g| inputs.update(|i| i.grouped = g))
-                    />
+                    <h2>
+                        {move || {
+                            if yearly.get() {
+                                "Na co idą pieniądze — cały rok"
+                            } else {
+                                "Na co idą pieniądze — przeciętny miesiąc"
+                            }
+                        }}
+                    </h2>
+                    <div class="head-controls">
+                        <Choice
+                            label=""
+                            options=vec![(false, "Miesiąc".to_string()), (true, "Rok".to_string())]
+                            value=yearly
+                            on_change=Callback::new(move |v| inputs.update(|i| i.yearly = v))
+                        />
+                        <Choice
+                            label=""
+                            options=vec![(false, "Szczegółowo".to_string()), (true, "Zgrupowane".to_string())]
+                            value=grouped
+                            on_change=Callback::new(move |g| inputs.update(|i| i.grouped = g))
+                        />
+                    </div>
                 </div>
                 <p class="sub">
                     {move || {
@@ -156,8 +178,8 @@ fn SummaryCards(#[prop(into)] year: Signal<YearBreakdown>, #[prop(into)] is_b2b:
     let share = Signal::derive(move || year.with(|y| fmt_pct(pct(y.net(), y.total_cost()))));
     let share_sub = Signal::derive(move || {
         year.with(|y| {
-            let state = y.amount(salary_core::ComponentKind::Pit) + y.amount(salary_core::ComponentKind::Health);
-            format!("PIT + NFZ: {} zł/rok", state.fmt_pl_zl())
+            let tax = y.group(Group::Tax);
+            format!("daniny: {} kosztu ({} zł/rok)", fmt_pct(pct(tax, y.total_cost())), tax.fmt_pl_zl())
         })
     });
     view! {

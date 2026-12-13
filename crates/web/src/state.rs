@@ -42,6 +42,8 @@ pub struct Inputs {
     pub compare_lump_rate: Rate,
     /// Widok zgrupowany (kilka kategorii zamiast wszystkich składników).
     pub grouped: bool,
+    /// Pasek i pierścień: wartości roczne zamiast przeciętnego miesiąca.
+    pub yearly: bool,
     /// IKZE — wspólne dla wszystkich form (żeby porównanie było uczciwe).
     pub ikze: IkzeInput,
 }
@@ -59,6 +61,7 @@ impl Default for Inputs {
             b2b_days_off: 26,
             compare_lump_rate: Rate::pct(12),
             grouped: false,
+            yearly: false,
             // Kwota ponad limitem = „wpłacam maksimum” (silnik ogranicza do limitu).
             ikze: IkzeInput { enabled: false, yearly: Money::zl(1_000_000), limit: IkzeLimit::Standard },
         }

@@ -28,7 +28,6 @@ pub fn group_color(g: Group) -> &'static str {
         Group::Benefits => "#9cc45a",
         Group::Savings => "#17a2b8",
         Group::Pension => "#3366cc",
-        Group::Insurance => "#9b7fd6",
         Group::Tax => "#c0444f",
         Group::Costs => "#6c757d",
     }

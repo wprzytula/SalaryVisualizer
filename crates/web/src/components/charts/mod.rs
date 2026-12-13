@@ -41,6 +41,11 @@ pub fn pct(part: Money, total: Money) -> f64 {
     if total.as_grosze() == 0 { 0.0 } else { part.as_grosze() as f64 / total.as_grosze() as f64 * 100.0 }
 }
 
+/// Linie dymka dla segmentu: nazwa, kwota z udziałem, opis.
+pub fn seg_tip(s: &Segment, total: Money) -> Vec<String> {
+    vec![s.label.clone(), format!("{} zł ({})", s.value.fmt_pl(), fmt_pct(pct(s.value, total))), s.desc.to_string()]
+}
+
 pub fn fmt_pct(v: f64) -> String {
     format!("{v:.1}%").replace('.', ",")
 }

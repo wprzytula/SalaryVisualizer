@@ -235,3 +235,34 @@ button.mini {
 }
 button.mini:hover:not(:disabled) { border-color: var(--accent); }
 button.mini:disabled { opacity: 0.5; cursor: default; }
+
+/* dymek */
+.tooltip {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  max-width: 320px;
+  background: var(--tip-bg, rgba(25, 32, 40, 0.95));
+  color: #fff;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  padding: 0.45rem 0.6rem;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  font-variant-numeric: tabular-nums;
+}
+.tooltip strong { display: block; margin-bottom: 0.15rem; }
+.hit { fill: transparent; }
+.month-col:hover rect:not(.hit) { opacity: 0.85; }
+.donut-seg { stroke: var(--card); stroke-width: 1; }
+.donut-seg:hover { opacity: 0.85; }
+.stacked-bar .seg:hover, .compare-row .seg:hover { filter: brightness(1.08); }
+.legend li { cursor: default; }
+.head-controls { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.line.effective { stroke: #c0444f; stroke-width: 2; }
+.swatch-line.effective { border-color: #c0444f; }
+.hover-line { stroke: var(--muted); stroke-width: 1; }
+.dot { stroke: var(--card); stroke-width: 1.5; }
+.dot.net { fill: #2e9d5b; }
+.dot.cost { fill: #3366cc; }
+.dot.effective { fill: #c0444f; }

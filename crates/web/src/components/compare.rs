@@ -4,7 +4,8 @@ use leptos::prelude::*;
 use salary_core::compare::{CompareRow, Variant};
 use salary_core::{Component, ComponentKind, Money};
 
-use super::charts::{fmt_pct, group_segments, has_employer, pct, segments};
+use super::charts::{fmt_pct, group_segments, has_employer, pct, seg_tip, segments};
+use super::tooltip::use_tooltip;
 use super::controls::Choice;
 use crate::i18n::pl;
 use crate::state::Inputs;
@@ -25,6 +26,7 @@ fn avg_components(r: &CompareRow) -> Vec<Component> {
 pub fn Compare() -> impl IntoView {
     let inputs = expect_context::<RwSignal<Inputs>>();
     let rows = Memo::new(move |_| inputs.with(|i| i.compare()));
+    let tip = use_tooltip();
     let grouped = Signal::derive(move || inputs.with(|i| i.grouped));
     let best_net = Memo::new(move |_| rows.with(|r| r.iter().map(|x| x.year.net()).max().unwrap_or(Money::ZERO)));
 
@@ -68,18 +70,15 @@ pub fn Compare() -> impl IntoView {
                                                 .into_iter()
                                                 .map(|s| {
                                                     let p = pct(s.value, total);
-                                                    let title = format!(
-                                                        "{}: {} zł ({})",
-                                                        s.label,
-                                                        s.value.fmt_pl(),
-                                                        fmt_pct(p),
-                                                    );
+                                                    let mut lines = seg_tip(&s, total);
+                                                    lines.insert(1, variant_label(r.variant));
                                                     view! {
                                                         <div
                                                             class="seg"
                                                             style:width=format!("{p}%")
                                                             style:background=s.color
-                                                            title=title
+                                                            on:mousemove=move |ev| tip.show(&ev, lines.clone())
+                                                            on:mouseleave=move |_| tip.hide()
                                                         ></div>
                                                     }
                                                 })

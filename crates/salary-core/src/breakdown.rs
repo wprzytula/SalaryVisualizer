@@ -38,12 +38,11 @@ pub enum ComponentKind {
 }
 
 impl Group {
-    pub const ALL: [Group; 7] = [
+    pub const ALL: [Group; 6] = [
         Group::Pocket,
         Group::Benefits,
         Group::Pension,
         Group::Savings,
-        Group::Insurance,
         Group::Tax,
         Group::Costs,
     ];
@@ -74,8 +73,8 @@ impl ComponentKind {
             Benefits => Group::Benefits,
             Ppk | Ikze => Group::Savings,
             Pension => Group::Pension,
-            Disability | Sickness | Accident | LaborFund | Fgsp => Group::Insurance,
-            Health | Pit => Group::Tax,
+            // Składki, które nie budują Twojego kapitału emerytalnego, traktujemy jak daniny.
+            Disability | Sickness | Accident | LaborFund | Fgsp | Health | Pit => Group::Tax,
             BusinessCosts => Group::Costs,
         }
     }
@@ -92,9 +91,7 @@ pub enum Group {
     Savings,
     /// Emerytura — I filar (ZUS, konto/subkonto).
     Pension,
-    /// Ubezpieczenia i fundusze.
-    Insurance,
-    /// Podatek i składka zdrowotna (de facto danina).
+    /// Daniny: PIT, zdrowotna i składki ZUS poza emerytalną (rentowa, chorobowa, wypadkowa, FP, FGŚP).
     Tax,
     /// Koszty działalności.
     Costs,
@@ -198,6 +195,11 @@ impl YearBreakdown {
 
     pub fn amount(&self, kind: ComponentKind) -> Money {
         self.months.iter().map(|m| m.amount(kind)).sum()
+    }
+
+    /// Roczna suma składników z danej grupy.
+    pub fn group(&self, group: Group) -> Money {
+        self.months.iter().flat_map(|m| &m.components).filter(|c| c.kind.group() == group).map(|c| c.amount).sum()
     }
 
     /// Roczne sumy składników, pogrupowane po (rodzaj, płatnik), w stałej kolejności, bez zer.

@@ -61,8 +61,7 @@ pub fn group(g: Group) -> &'static str {
         Group::Benefits => "Benefity",
         Group::Savings => "Emerytura — III filar",
         Group::Pension => "Emerytura — I filar",
-        Group::Insurance => "Ubezpieczenia i fundusze",
-        Group::Tax => "Podatek i składka zdrowotna",
+        Group::Tax => "Daniny (US, NFZ, ZUS)",
         Group::Costs => "Koszty firmy",
     }
 }
@@ -73,8 +72,7 @@ pub fn group_desc(g: Group) -> &'static str {
         Group::Benefits => "Benefity pozapłacowe (wartość od pracodawcy i Twoja dopłata).",
         Group::Savings => "Dobrowolne oszczędzanie na emeryturę: PPK (wpłaty pracownika i pracodawcy) i IKZE.",
         Group::Pension => "Składki emerytalne — zapisywane na Twoim koncie w ZUS (system publiczny).",
-        Group::Insurance => "Rentowa, chorobowa, wypadkowa, Fundusz Pracy, FGŚP.",
-        Group::Tax => "PIT i składka zdrowotna (NFZ).",
+        Group::Tax => "Pieniądze, które nie wracają do Ciebie jako kapitał: PIT (Urząd Skarbowy), składka zdrowotna (NFZ) oraz składki ZUS inne niż emerytalna — rentowa, chorobowa, wypadkowa, FP i FGŚP.",
         Group::Costs => "Koszty prowadzenia działalności.",
     }
 }

@@ -5,7 +5,8 @@ use std::f64::consts::PI;
 use leptos::prelude::*;
 use salary_core::Money;
 
-use super::{Segment, fmt_pct, pct};
+use super::{Segment, pct, seg_tip};
+use crate::components::tooltip::use_tooltip;
 
 fn arc_path(cx: f64, cy: f64, r_out: f64, r_in: f64, a0: f64, a1: f64) -> String {
     // Kąty od góry, zgodnie z ruchem wskazówek zegara.
@@ -28,6 +29,7 @@ pub fn Donut(
     center_label: Signal<String>,
     #[prop(into)] center_value: Signal<String>,
 ) -> impl IntoView {
+    let tip = use_tooltip();
     view! {
         <svg class="donut" viewBox="0 0 200 200" role="img">
             {move || {
@@ -41,11 +43,15 @@ pub fn Donut(
                         let sweep = (frac * 2.0 * PI).min(2.0 * PI - 1e-4);
                         let d = arc_path(100.0, 100.0, 95.0, 58.0, a, a + sweep);
                         a += frac * 2.0 * PI;
-                        let title = format!("{}: {} zł ({})", s.label, s.value.fmt_pl(), fmt_pct(frac * 100.0));
+                        let lines = seg_tip(&s, total);
                         view! {
-                            <path d=d fill=s.color stroke="#fff" stroke-width="1">
-                                <title>{title}</title>
-                            </path>
+                            <path
+                                d=d
+                                fill=s.color
+                                class="donut-seg"
+                                on:mousemove=move |ev| tip.show(&ev, lines.clone())
+                                on:mouseleave=move |_| tip.hide()
+                            />
                         }
                     })
                     .collect_view()

@@ -5,6 +5,7 @@ use leptos::prelude::*;
 use salary_core::{Money, YearBreakdown};
 
 use super::{group_segments, segments};
+use crate::components::tooltip::use_tooltip;
 use crate::i18n::pl;
 
 const W: f64 = 640.0;
@@ -42,6 +43,7 @@ pub fn MonthlyChart(
     #[prop(into)] with_payer: Signal<bool>,
     #[prop(into)] grouped: Signal<bool>,
 ) -> impl IntoView {
+    let tip = use_tooltip();
     view! {
         <svg class="monthly" viewBox=format!("0 0 {W} {H}") role="img">
             {move || {
@@ -74,6 +76,9 @@ pub fn MonthlyChart(
                         let w = col_w * 0.7;
                         let mut acc = 0.0;
                         let segs = if grp { group_segments(&m.components) } else { segments(&m.components, wp) };
+                        let mut lines = vec![pl::MONTHS_FULL[idx].to_string()];
+                        lines.extend(segs.iter().map(|s| format!("{}: {} zł", s.label, s.value.fmt_pl())));
+                        lines.push(format!("Razem: {} zł", m.total_cost().fmt_pl()));
                         let rects = segs
                             .into_iter()
                             .map(|s| {
@@ -81,12 +86,7 @@ pub fn MonthlyChart(
                                 let y0 = sy(acc + v);
                                 let h = sy(acc) - y0;
                                 acc += v;
-                                let title = format!("{} — {}: {} zł", pl::MONTHS_FULL[idx], s.label, s.value.fmt_pl());
-                                view! {
-                                    <rect x=x y=y0 width=w height=h.max(0.0) fill=s.color>
-                                        <title>{title}</title>
-                                    </rect>
-                                }
+                                view! { <rect x=x y=y0 width=w height=h.max(0.0) fill=s.color /> }
                             })
                             .collect_view();
                         let mut marks = Vec::new();
@@ -100,8 +100,17 @@ pub fn MonthlyChart(
                             marks.push("50%↓");
                         }
                         view! {
-                            <g>
+                            <g class="month-col">
                                 {rects}
+                                <rect
+                                    class="hit"
+                                    x=LEFT + idx as f64 * col_w
+                                    y=TOP
+                                    width=col_w
+                                    height=plot_h
+                                    on:mousemove=move |ev| tip.show(&ev, lines.clone())
+                                    on:mouseleave=move |_| tip.hide()
+                                />
                                 <text x=x + w / 2.0 y=H - BOTTOM + 16.0 text-anchor="middle" class="axis">
                                     {pl::MONTHS[idx]}
                                 </text>

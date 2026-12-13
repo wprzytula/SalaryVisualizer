@@ -1,9 +1,12 @@
 //! Krzywa: przeciętne netto miesięcznie w funkcji brutto/przychodu, z krańcową
-//! „stopą zatrzymania” (ile z dodatkowej złotówki kosztu trafia na rękę).
+//! „stopą zatrzymania” (ile z dodatkowej złotówki kosztu trafia na rękę)
+//! i efektywną stopą danin (PIT + NFZ + ZUS poza emerytalną) w koszcie.
 
 use leptos::prelude::*;
 
+use super::fmt_pct;
 use super::monthly::{fmt_axis, nice_max};
+use crate::components::tooltip::use_tooltip;
 
 const W: f64 = 960.0;
 const H: f64 = 320.0;
@@ -20,6 +23,24 @@ pub struct CurvePoint {
     pub net: f64,
     /// Przeciętny koszt całkowity miesięcznie.
     pub cost: f64,
+    /// Przeciętne daniny miesięcznie (grupa „Daniny”).
+    pub tax: f64,
+}
+
+impl CurvePoint {
+    fn effective(&self) -> f64 {
+        if self.cost > 0.0 { (self.tax / self.cost).clamp(0.0, 1.0) } else { 0.0 }
+    }
+}
+
+/// Krańcowa część kosztu trafiająca na rękę między punktami `a` i `b`.
+fn marginal(a: &CurvePoint, b: &CurvePoint) -> Option<f64> {
+    let dc = b.cost - a.cost;
+    (dc > 0.0).then(|| ((b.net - a.net) / dc).clamp(0.0, 1.0))
+}
+
+fn zl(v: f64) -> String {
+    salary_core::Money::grosze((v * 100.0).round() as i64).fmt_pl_zl()
 }
 
 #[component]
@@ -28,8 +49,54 @@ pub fn NetCurve(
     #[prop(into)] current_x: Signal<f64>,
     x_label: &'static str,
 ) -> impl IntoView {
+    let tip = use_tooltip();
+    let svg_ref = NodeRef::<leptos::svg::Svg>::new();
+    let hover = RwSignal::new(None::<usize>);
+
+    let on_move = move |ev: leptos::ev::MouseEvent| {
+        let Some(svg) = svg_ref.get() else { return };
+        let rect = svg.get_bounding_client_rect();
+        if rect.width() <= 0.0 {
+            return;
+        }
+        let x_svg = (ev.client_x() as f64 - rect.left()) / rect.width() * W;
+        points.with_untracked(|pts| {
+            let Some(last) = pts.last() else { return };
+            let v = ((x_svg - LEFT) / (W - LEFT - RIGHT)).clamp(0.0, 1.0) * last.x;
+            let k = pts
+                .iter()
+                .enumerate()
+                .min_by(|a, b| (a.1.x - v).abs().total_cmp(&(b.1.x - v).abs()))
+                .map(|(k, _)| k)
+                .unwrap_or(0);
+            hover.set(Some(k));
+            let p = &pts[k];
+            let mut lines = vec![
+                format!("{x_label}: {} zł", zl(p.x)),
+                format!("Na rękę: {} zł", zl(p.net)),
+                format!("Koszt całkowity: {} zł", zl(p.cost)),
+                format!("Daniny: {} kosztu ({} zł)", fmt_pct(p.effective() * 100.0), zl(p.tax)),
+            ];
+            let m = if k + 1 < pts.len() { marginal(p, &pts[k + 1]) } else { marginal(&pts[k - 1], p) };
+            if let Some(m) = m {
+                lines.push(format!("Z dodatkowej złotówki na rękę: {}", fmt_pct(m * 100.0)));
+            }
+            tip.show(&ev, lines);
+        });
+    };
+
     view! {
-        <svg class="curve" viewBox=format!("0 0 {W} {H}") role="img">
+        <svg
+            class="curve"
+            viewBox=format!("0 0 {W} {H}")
+            role="img"
+            node_ref=svg_ref
+            on:mousemove=on_move
+            on:mouseleave=move |_| {
+                hover.set(None);
+                tip.hide();
+            }
+        >
             {move || {
                 let pts = points.get();
                 if pts.len() < 2 {
@@ -42,26 +109,21 @@ pub fn NetCurve(
                 let sx = move |v: f64| LEFT + v / max_x * pw;
                 let sy = move |v: f64| TOP + ph - v.max(0.0) / max_y * ph;
                 let sr = move |r: f64| TOP + ph - r * ph;
-                let line = |f: &dyn Fn(&CurvePoint) -> f64| {
-                    pts.iter()
+                let path = |coords: Vec<(f64, f64)>| {
+                    coords
+                        .iter()
                         .enumerate()
-                        .map(|(k, p)| format!("{}{:.2},{:.2}", if k == 0 { "M" } else { "L" }, sx(p.x), sy(f(p))))
+                        .map(|(k, (x, y))| format!("{}{:.2},{:.2}", if k == 0 { "M" } else { "L" }, x, y))
                         .collect::<String>()
                 };
-                let net_d = line(&|p| p.net);
-                let cost_d = line(&|p| p.cost);
-                let marginal_d = pts
-                    .windows(2)
-                    .enumerate()
-                    .filter_map(|(k, w)| {
-                        let dc = w[1].cost - w[0].cost;
-                        (dc > 0.0).then(|| {
-                            let r = ((w[1].net - w[0].net) / dc).clamp(0.0, 1.0);
-                            let xm = (w[0].x + w[1].x) / 2.0;
-                            format!("{}{:.2},{:.2}", if k == 0 { "M" } else { "L" }, sx(xm), sr(r))
-                        })
-                    })
-                    .collect::<String>();
+                let net_d = path(pts.iter().map(|p| (sx(p.x), sy(p.net))).collect());
+                let cost_d = path(pts.iter().map(|p| (sx(p.x), sy(p.cost))).collect());
+                let eff_d = path(pts.iter().filter(|p| p.cost > 0.0).map(|p| (sx(p.x), sr(p.effective()))).collect());
+                let marginal_d = path(
+                    pts.windows(2)
+                        .filter_map(|w| marginal(&w[0], &w[1]).map(|r| (sx((w[0].x + w[1].x) / 2.0), sr(r))))
+                        .collect(),
+                );
                 let cx = current_x.get().min(max_x);
                 let grid = (0..=4)
                     .map(|k| {
@@ -88,6 +150,14 @@ pub fn NetCurve(
                         }
                     })
                     .collect_view();
+                let hovered = hover.get().and_then(|k| pts.get(k).cloned()).map(|p| {
+                    view! {
+                        <line x1=sx(p.x) x2=sx(p.x) y1=TOP y2=TOP + ph class="hover-line" />
+                        <circle cx=sx(p.x) cy=sy(p.net) r="4" class="dot net" />
+                        <circle cx=sx(p.x) cy=sy(p.cost) r="4" class="dot cost" />
+                        <circle cx=sx(p.x) cy=sr(p.effective()) r="4" class="dot effective" />
+                    }
+                });
                 view! {
                     {grid}
                     {xticks}
@@ -96,8 +166,11 @@ pub fn NetCurve(
                     </text>
                     <path d=cost_d class="line cost" />
                     <path d=net_d class="line net" />
+                    <path d=eff_d class="line effective" />
                     <path d=marginal_d class="line marginal" />
                     <line x1=sx(cx) x2=sx(cx) y1=TOP y2=TOP + ph class="cursor" />
+                    {hovered}
+                    <rect x=LEFT y=TOP width=pw height=ph class="hit" />
                 }
                     .into_any()
             }}
@@ -110,6 +183,10 @@ pub fn NetCurve(
             <li>
                 <i class="swatch-line net"></i>
                 "Na rękę (śr. mies.)"
+            </li>
+            <li>
+                <i class="swatch-line effective"></i>
+                "Efektywne daniny: PIT + NFZ + ZUS poza emerytalną, % kosztu (prawa oś)"
             </li>
             <li>
                 <i class="swatch-line marginal"></i>

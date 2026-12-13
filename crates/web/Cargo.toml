@@ -7,4 +7,8 @@ edition.workspace = true
 salary-core = { path = "../salary-core" }
 leptos = { version = "0.8", features = ["csr"] }
 console_error_panic_hook = "0.1"
-web-sys = { version = "0.3", features = ["Window", "Location", "History"] }
+web-sys = { version = "0.3", features = [
+  "Window", "Location", "History", "Document", "Element", "HtmlElement", "DomRect", "Node", "NodeList",
+  "Blob", "BlobPropertyBag", "Url", "HtmlAnchorElement", "CssStyleDeclaration", "XmlSerializer",
+  "MediaQueryList", "Storage",
+] }
