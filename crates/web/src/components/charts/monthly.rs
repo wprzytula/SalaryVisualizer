@@ -29,7 +29,10 @@ pub fn nice_max(v: f64) -> f64 {
 }
 
 pub fn fmt_axis(v: f64) -> String {
-    if v >= 1000.0 {
+    if v >= 1_000_000.0 {
+        let m = v / 1_000_000.0;
+        if (m - m.round()).abs() < 1e-9 { format!("{m:.0} mln") } else { format!("{} mln", format!("{m:.1}").replace('.', ",")) }
+    } else if v >= 1000.0 {
         let k = v / 1000.0;
         if (k - k.round()).abs() < 1e-9 { format!("{k:.0} tys.") } else { format!("{} tys.", format!("{k:.1}").replace('.', ",")) }
     } else {

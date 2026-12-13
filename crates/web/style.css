@@ -364,3 +364,12 @@ details summary .export { margin-left: 0.75rem; vertical-align: middle; }
 .scenario-table td.diff.worse { color: #c0444f; }
 .scenario-table th:first-child { text-align: left; }
 .scenario-card .compare-bars { margin-bottom: 0.75rem; }
+
+/* prognoza emerytalna */
+.proj-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 0 1.25rem; margin-bottom: 0.5rem; }
+.pillars { margin: 0.25rem 0 0.75rem; }
+.stat.pillar { border-left: 4px solid; }
+.stat.pillar .stat-value { font-size: 1.25rem; }
+.sub-h { font-size: 0.9rem; margin: 1rem 0 0.4rem; }
+.pillar-table th:first-child { text-align: left; }
+.pillar-table .note-cell { text-align: left; white-space: normal; color: var(--muted); min-width: 220px; }

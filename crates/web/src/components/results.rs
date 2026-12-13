@@ -155,6 +155,7 @@ pub fn Results() -> impl IntoView {
                     }
                 />
             </section>
+            <super::projection::Projection />
             <MonthTable year=year with_payer=with_payer />
         </div>
     }

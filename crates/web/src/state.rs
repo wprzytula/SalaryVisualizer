@@ -56,6 +56,14 @@ pub struct Inputs {
     pub b2b_rate: Money,
     /// Liczba godzin w miesiącu (przy stawce godzinowej).
     pub hours: u32,
+    /// Prognoza emerytalna: liczba lat oszczędzania.
+    pub proj_years: u32,
+    /// Prognoza: realna stopa zwrotu PPK/IKZE (ponad inflację).
+    pub proj_return: Rate,
+    /// Prognoza: realna waloryzacja składek w ZUS.
+    pub proj_zus: Rate,
+    /// Prognoza: okres wypłaty (lata).
+    pub proj_payout: u32,
     /// IKZE — wspólne dla wszystkich form (żeby porównanie było uczciwe).
     pub ikze: IkzeInput,
 }
@@ -75,6 +83,10 @@ impl Default for Inputs {
             grouped: false,
             yearly: false,
             compare_basis: CompareBasis::SameCost,
+            proj_years: 30,
+            proj_return: Rate::pct(3),
+            proj_zus: Rate::pct(2),
+            proj_payout: 20,
             zl_hourly: false,
             zl_rate: Money::zl(60),
             b2b_hourly: false,
