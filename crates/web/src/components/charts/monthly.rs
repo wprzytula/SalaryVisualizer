@@ -10,7 +10,7 @@ use crate::i18n::pl;
 const W: f64 = 640.0;
 const H: f64 = 300.0;
 const LEFT: f64 = 56.0;
-const BOTTOM: f64 = 40.0;
+const BOTTOM: f64 = 58.0;
 const TOP: f64 = 10.0;
 
 /// Zaokrąglenie skali osi w górę do „ładnej” wartości.
@@ -96,16 +96,31 @@ pub fn MonthlyChart(
                         if m.details.zus_capped {
                             marks.push("30×");
                         }
-                        let marks_text = marks.join(" ");
+                        if m.details.creative_capped {
+                            marks.push("50%↓");
+                        }
                         view! {
                             <g>
                                 {rects}
                                 <text x=x + w / 2.0 y=H - BOTTOM + 16.0 text-anchor="middle" class="axis">
                                     {pl::MONTHS[idx]}
                                 </text>
-                                <text x=x + w / 2.0 y=H - BOTTOM + 32.0 text-anchor="middle" class="mark">
-                                    {marks_text}
-                                </text>
+                                {marks
+                                    .into_iter()
+                                    .enumerate()
+                                    .map(|(k, t)| {
+                                        view! {
+                                            <text
+                                                x=x + w / 2.0
+                                                y=H - BOTTOM + 29.0 + k as f64 * 11.0
+                                                text-anchor="middle"
+                                                class="mark"
+                                            >
+                                                {t}
+                                            </text>
+                                        }
+                                    })
+                                    .collect_view()}
                             </g>
                         }
                     })

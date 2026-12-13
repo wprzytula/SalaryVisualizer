@@ -125,6 +125,8 @@ pub struct TaxDetails {
     pub second_bracket: bool,
     /// Czy w tym miesiącu podstawa składek emerytalno-rentowych została ograniczona (30-krotność).
     pub zus_capped: bool,
+    /// Czy w tym miesiącu koszty autorskie zostały ograniczone rocznym limitem.
+    pub creative_capped: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -209,6 +211,7 @@ impl YearBreakdown {
             d.relief += x.relief;
             d.second_bracket |= x.second_bracket;
             d.zus_capped |= x.zus_capped;
+            d.creative_capped |= x.creative_capped;
         }
         d
     }

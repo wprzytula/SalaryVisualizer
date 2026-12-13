@@ -149,6 +149,7 @@ fn compute_month(i: &EmploymentInput, p: &YearParams, gross: Money, ytd: &mut Yt
         let room = (p.pit.kup_creative_limit - ytd.creative_kup - ytd.exempt_revenue).clamp_non_negative();
         let kup_creative = creative_kup_full.min(room);
         ytd.creative_kup += kup_creative;
+        d.creative_capped = kup_creative < creative_kup_full;
 
         // Zwykłe koszty (250/300 zł przy UoP, 20% przy zleceniu) dla części nietwórczej — łączenie
         // z kosztami 50% w jednym miesiącu jest standardową praktyką. Po wyczerpaniu limitu

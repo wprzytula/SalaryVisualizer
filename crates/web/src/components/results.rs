@@ -92,7 +92,7 @@ pub fn Results() -> impl IntoView {
                 <section class="card grow">
                     <h2>"Miesiąc po miesiącu"</h2>
                     <p class="sub">
-                        "32% — próg podatkowy przekroczony; 30× — osiągnięty limit składek emerytalno-rentowych."
+                        "32% — próg podatkowy przekroczony; 30× — osiągnięty limit składek emerytalno-rentowych; 50%↓ — wyczerpany limit kosztów autorskich."
                     </p>
                     <MonthlyChart year=year with_payer=with_payer grouped=grouped />
                 </section>

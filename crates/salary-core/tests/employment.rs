@@ -122,6 +122,7 @@ fn uop_creative_limit_120k() {
     assert_eq!(kup[0], Money::zl_gr(12_943, 50));
     assert_eq!(kup[9], Money::zl_gr(3508, 50));
     assert_eq!(kup[10], Money::ZERO);
+    assert!(!y.months[8].details.creative_capped && y.months[9].details.creative_capped);
     assert_eq!(y.details_sum().kup_creative, Money::zl(120_000));
     // po wyczerpaniu limitu — zwykłe KUP 250 zł
     assert_eq!(y.months[10].details.kup_standard, Money::zl(250));

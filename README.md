@@ -1,7 +1,20 @@
 # SalaryVisualizer
 
-Kalkulator i wizualizacja składników wynagrodzenia (UoP, zlecenie, B2B) — aplikacja
-w całości po stronie przeglądarki (Rust + Leptos → WASM), bez żadnych zapytań sieciowych.
+Kalkulator i wizualizacja składników wynagrodzenia wg polskiego prawa (2026 i 2027):
+umowa o pracę, umowa zlecenie, B2B (skala / liniowy / ryczałt) oraz porównanie form
+przy tym samym koszcie pracodawcy. Aplikacja działa w całości w przeglądarce
+(Rust + Leptos → WASM) — nie wysyła żadnych zapytań sieciowych.
+
+## Funkcje
+
+- Suwaki i przełączniki z natychmiastowym przeliczaniem: brutto/przychód, koszty autorskie 50%
+  (udział pracy twórczej, limit 120 000 zł wspólny z ulgą dla młodych), PPK obu stron, PIT-2,
+  KUP dla dojeżdżających, ulga dla młodych, student na zleceniu, etap ZUS i forma opodatkowania B2B.
+- Wykresy: pasek składników, wykres pierścieniowy, kolumny miesiąc po miesiącu (próg 32%,
+  limit 30-krotności, wyczerpanie limitu kosztów autorskich), krzywa netto vs brutto z krańcową
+  „stopą zatrzymania”, porównanie form zatrudnienia; widok szczegółowy lub zgrupowany.
+- Porównanie uwzględnia płatny urlop na UoP (20/26 dni) i niepłatne dni wolne na zleceniu/B2B.
+- Stan zapisany w adresie (`#…`) — scenariusz można udostępnić linkiem.
 
 ## Uruchomienie
 
@@ -15,3 +28,19 @@ Build produkcyjny: `cd crates/web && trunk build --release` → `crates/web/dist
 (serwuj przez HTTP, np. `python -m http.server -d dist` — przeglądarki nie ładują WASM z `file://`).
 
 Testy silnika: `cargo test -p salary-core`.
+
+## Struktura
+
+- `crates/salary-core` — czysty silnik obliczeń (kwoty w groszach, parametry roczne jako dane
+  w `src/params/` ze źródłami, testy referencyjne w `tests/`).
+- `crates/web` — interfejs Leptos (CSR); teksty w `src/i18n/pl.rs`, wykresy SVG w `src/components/charts/`.
+
+## Uproszczenia
+
+- Stałe wynagrodzenie w każdym miesiącu; PPK pracodawcy jako przychód w tym samym miesiącu.
+- Zlecenie: zaliczki liczone progresywnie (w praktyce płatnik pobiera 12%, a różnicę rozlicza się w PIT rocznym).
+- B2B: zdrowotna od dochodu bieżącego miesiąca, próg ryczałtowej zdrowotnej od rocznego przychodu
+  pomniejszonego o składki społeczne, parametry roku składkowego (luty–styczeń) dla całego roku.
+- Po wyczerpaniu limitu kosztów autorskich stosowane są zwykłe KUP (przeważająca praktyka, kwestia sporna).
+- 2027: podstawy ryczałtowej składki zdrowotnej to prognoza (GUS opublikuje dane za Q4 2026 w styczniu 2027).
+- Nieuwzględnione: Mały ZUS Plus, IP Box, danina solidarnościowa, wspólne rozliczenie, premie.
