@@ -5,6 +5,11 @@ umowa o pracę, umowa zlecenie, B2B (skala / liniowy / ryczałt) oraz porównani
 przy tym samym koszcie pracodawcy. Aplikacja działa w całości w przeglądarce
 (Rust + Leptos → WASM) — nie wysyła żadnych zapytań sieciowych.
 
+Aplikacja: https://wprzytula.github.io/SalaryVisualizer/
+
+Inspiracja: [ladnepodatki.pl](https://ladnepodatki.pl) — tu z większą liczbą opcji
+i natychmiastową, wizualną prezentacją zmian.
+
 ## Funkcje
 
 - Suwaki i przełączniki z natychmiastowym przeliczaniem: brutto/przychód, koszty autorskie 50%
