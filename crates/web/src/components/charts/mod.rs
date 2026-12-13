@@ -5,9 +5,9 @@ pub mod donut;
 pub mod monthly;
 pub mod stacked_bar;
 
-use salary_core::{Component, Money, Payer};
+use salary_core::{Component, Group, Money, Payer};
 
-use super::colors::color;
+use super::colors::{color, group_color};
 use crate::i18n::pl;
 
 /// Jeden kawałek wykresu.
@@ -43,4 +43,18 @@ pub fn pct(part: Money, total: Money) -> f64 {
 
 pub fn fmt_pct(v: f64) -> String {
     format!("{v:.1}%").replace('.', ",")
+}
+
+/// Składniki zagregowane do grup (pomija wartości ≤ 0).
+pub fn group_segments(components: &[Component]) -> Vec<Segment> {
+    Group::ALL
+        .iter()
+        .map(|&g| Segment {
+            label: pl::group(g).to_string(),
+            color: group_color(g),
+            value: components.iter().filter(|c| c.kind.group() == g).map(|c| c.amount).sum(),
+            desc: pl::group_desc(g),
+        })
+        .filter(|s| s.value > Money::ZERO)
+        .collect()
 }

@@ -1,7 +1,7 @@
 //! Kolory składników — spójne na wszystkich wykresach.
 //! Ciemniejszy odcień: pracownik; jaśniejszy: pracodawca.
 
-use salary_core::{ComponentKind as K, Payer};
+use salary_core::{ComponentKind as K, Group, Payer};
 
 pub fn color(kind: K, payer: Payer) -> &'static str {
     let worker = payer == Payer::Worker;
@@ -17,5 +17,16 @@ pub fn color(kind: K, payer: Payer) -> &'static str {
         K::Health => "#e05f5f",
         K::Pit => "#a8323e",
         K::BusinessCosts => "#6c757d",
+    }
+}
+
+pub fn group_color(g: Group) -> &'static str {
+    match g {
+        Group::Pocket => "#2e9d5b",
+        Group::Savings => "#17a2b8",
+        Group::Pension => "#3366cc",
+        Group::Insurance => "#9b7fd6",
+        Group::Tax => "#c0444f",
+        Group::Costs => "#6c757d",
     }
 }

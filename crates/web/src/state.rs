@@ -40,6 +40,8 @@ pub struct Inputs {
     pub b2b_days_off: u32,
     /// Stawka ryczałtu pokazywana w porównaniu.
     pub compare_lump_rate: Rate,
+    /// Widok zgrupowany (kilka kategorii zamiast wszystkich składników).
+    pub grouped: bool,
 }
 
 impl Default for Inputs {
@@ -54,6 +56,7 @@ impl Default for Inputs {
             pto_days: 26,
             b2b_days_off: 26,
             compare_lump_rate: Rate::pct(12),
+            grouped: false,
         }
     }
 }

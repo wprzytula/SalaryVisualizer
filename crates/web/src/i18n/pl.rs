@@ -1,7 +1,7 @@
 //! Wszystkie teksty interfejsu (po polsku). Kolejne języki — kolejne moduły o tym samym API.
 
 use salary_core::b2b::{TaxForm, ZusStage};
-use salary_core::{ComponentKind as K, Payer};
+use salary_core::{ComponentKind as K, Group, Payer};
 
 pub fn kind(kind: K) -> &'static str {
     match kind {
@@ -48,6 +48,28 @@ pub fn component(k: K, p: Payer, with_payer: bool) -> String {
         format!("{} ({})", kind(k), payer(p))
     } else {
         kind(k).to_string()
+    }
+}
+
+pub fn group(g: Group) -> &'static str {
+    match g {
+        Group::Pocket => "Na rękę",
+        Group::Savings => "Oszczędności PPK",
+        Group::Pension => "Przyszła emerytura (ZUS)",
+        Group::Insurance => "Ubezpieczenia i fundusze",
+        Group::Tax => "Podatek i składka zdrowotna",
+        Group::Costs => "Koszty firmy",
+    }
+}
+
+pub fn group_desc(g: Group) -> &'static str {
+    match g {
+        Group::Pocket => "Kwota przelewana na Twoje konto.",
+        Group::Savings => "Wpłaty pracownika i pracodawcy do PPK.",
+        Group::Pension => "Składki emerytalne — zapisywane na Twoim koncie w ZUS.",
+        Group::Insurance => "Rentowa, chorobowa, wypadkowa, Fundusz Pracy, FGŚP.",
+        Group::Tax => "PIT i składka zdrowotna (NFZ).",
+        Group::Costs => "Koszty prowadzenia działalności.",
     }
 }
 

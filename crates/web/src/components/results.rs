@@ -7,7 +7,8 @@ use super::charts::curve::{CurvePoint, NetCurve};
 use super::charts::donut::Donut;
 use super::charts::monthly::MonthlyChart;
 use super::charts::stacked_bar::StackedBar;
-use super::charts::{fmt_pct, has_employer, pct, segments};
+use super::charts::{fmt_pct, group_segments, has_employer, pct, segments};
+use super::controls::Choice;
 use crate::i18n::pl;
 use crate::state::{Inputs, Mode};
 
@@ -23,7 +24,10 @@ pub fn Results() -> impl IntoView {
     let is_b2b = Memo::new(move |_| inputs.with(|i| i.is_b2b()));
     let with_payer = Signal::derive(move || year.with(|y| has_employer(&y.totals())));
     let avg = Memo::new(move |_| year.with(monthly_avg));
-    let segs = Signal::derive(move || avg.with(|a| segments(a, with_payer.get())));
+    let grouped = Signal::derive(move || inputs.with(|i| i.grouped));
+    let segs = Signal::derive(move || {
+        avg.with(|a| if grouped.get() { group_segments(a) } else { segments(a, with_payer.get()) })
+    });
 
     let curve = Memo::new(move |_| {
         inputs.with(|i| {
@@ -54,7 +58,15 @@ pub fn Results() -> impl IntoView {
         <div class="results">
             <SummaryCards year=year is_b2b=is_b2b />
             <section class="card">
-                <h2>"Na co idą pieniądze — przeciętny miesiąc"</h2>
+                <div class="card-head">
+                    <h2>"Na co idą pieniądze — przeciętny miesiąc"</h2>
+                    <Choice
+                        label=""
+                        options=vec![(false, "Szczegółowo".to_string()), (true, "Zgrupowane".to_string())]
+                        value=grouped
+                        on_change=Callback::new(move |g| inputs.update(|i| i.grouped = g))
+                    />
+                </div>
                 <p class="sub">
                     {move || {
                         if is_b2b.get() {
@@ -82,7 +94,7 @@ pub fn Results() -> impl IntoView {
                     <p class="sub">
                         "32% — próg podatkowy przekroczony; 30× — osiągnięty limit składek emerytalno-rentowych."
                     </p>
-                    <MonthlyChart year=year with_payer=with_payer />
+                    <MonthlyChart year=year with_payer=with_payer grouped=grouped />
                 </section>
             </div>
             <section class="card">
@@ -156,7 +168,7 @@ fn SummaryCards(#[prop(into)] year: Signal<YearBreakdown>, #[prop(into)] is_b2b:
                         }
                     })
                 }),
-                "",
+                "compact",
             )}
             {move || {
                 card(

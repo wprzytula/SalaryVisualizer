@@ -33,6 +33,11 @@ pub enum ComponentKind {
     BusinessCosts,
 }
 
+impl Group {
+    pub const ALL: [Group; 6] =
+        [Group::Pocket, Group::Savings, Group::Pension, Group::Insurance, Group::Tax, Group::Costs];
+}
+
 impl ComponentKind {
     /// Kolejność wyświetlania: od „Twoje pieniądze” do „państwo”.
     pub const ALL: [ComponentKind; 11] = [
@@ -55,8 +60,8 @@ impl ComponentKind {
             Net => Group::Pocket,
             Ppk => Group::Savings,
             Pension => Group::Pension,
-            Disability | Sickness | Accident | LaborFund | Fgsp | Health => Group::Insurance,
-            Pit => Group::Tax,
+            Disability | Sickness | Accident | LaborFund | Fgsp => Group::Insurance,
+            Health | Pit => Group::Tax,
             BusinessCosts => Group::Costs,
         }
     }
@@ -73,7 +78,7 @@ pub enum Group {
     Pension,
     /// Ubezpieczenia i fundusze.
     Insurance,
-    /// Podatek.
+    /// Podatek i składka zdrowotna (de facto danina).
     Tax,
     /// Koszty działalności.
     Costs,

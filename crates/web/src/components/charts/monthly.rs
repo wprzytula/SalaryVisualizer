@@ -4,7 +4,7 @@
 use leptos::prelude::*;
 use salary_core::{Money, YearBreakdown};
 
-use super::segments;
+use super::{group_segments, segments};
 use crate::i18n::pl;
 
 const W: f64 = 640.0;
@@ -37,12 +37,17 @@ pub fn fmt_axis(v: f64) -> String {
 }
 
 #[component]
-pub fn MonthlyChart(#[prop(into)] year: Signal<YearBreakdown>, #[prop(into)] with_payer: Signal<bool>) -> impl IntoView {
+pub fn MonthlyChart(
+    #[prop(into)] year: Signal<YearBreakdown>,
+    #[prop(into)] with_payer: Signal<bool>,
+    #[prop(into)] grouped: Signal<bool>,
+) -> impl IntoView {
     view! {
         <svg class="monthly" viewBox=format!("0 0 {W} {H}") role="img">
             {move || {
                 let y = year.get();
                 let wp = with_payer.get();
+                let grp = grouped.get();
                 let max = y.months.iter().map(|m| m.total_cost()).max().unwrap_or(Money::ZERO).as_f64_zl();
                 let max = nice_max(max);
                 let plot_h = H - BOTTOM - TOP;
@@ -68,7 +73,8 @@ pub fn MonthlyChart(#[prop(into)] year: Signal<YearBreakdown>, #[prop(into)] wit
                         let x = LEFT + idx as f64 * col_w + col_w * 0.15;
                         let w = col_w * 0.7;
                         let mut acc = 0.0;
-                        let rects = segments(&m.components, wp)
+                        let segs = if grp { group_segments(&m.components) } else { segments(&m.components, wp) };
+                        let rects = segs
                             .into_iter()
                             .map(|s| {
                                 let v = s.value.as_f64_zl();

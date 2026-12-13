@@ -2,8 +2,11 @@
 //!
 //! Uproszczenia: przychód i koszty są stałe w każdym miesiącu, składka zdrowotna
 //! jest liczona od dochodu bieżącego miesiąca (w praktyce — poprzedniego, z
-//! rozliczeniem rocznym), a próg ryczałtowej zdrowotnej ustalany jest od
-//! rocznego przychodu (12 × miesięczny).
+//! rozliczeniem rocznym), próg ryczałtowej zdrowotnej ustalany jest od
+//! rocznego przychodu (12 × miesięczny) pomniejszonego o składki społeczne,
+//! a parametry roku składkowego (luty–styczeń) stosujemy do wszystkich 12 miesięcy.
+//! Zaliczki na skali liczone są miesięcznie (kwota zmniejszająca 300 zł/mies.) —
+//! przy stałym dochodzie suma roczna jest taka sama jak przy metodzie narastającej.
 
 use crate::breakdown::{Components, ComponentKind as K, MonthBreakdown, Payer, TaxDetails, YearBreakdown};
 use crate::money::{Money, Rate};
@@ -116,7 +119,9 @@ fn compute_month(i: &B2bInput, p: &YearParams, ytd: &mut Ytd) -> MonthBreakdown 
         TaxForm::Scale => income.clamp_non_negative().mul_rate(p.zus.health).max(health_min),
         TaxForm::Linear => income.clamp_non_negative().mul_rate(b.health_linear_rate).max(health_min),
         TaxForm::Lump(_) => {
-            let annual = revenue.mul_frac(12, 1);
+            // Próg ustalany od rocznego przychodu pomniejszonego o zapłacone składki społeczne
+            // (art. 81 ust. 2e–2f ustawy o świadczeniach opieki zdrowotnej).
+            let annual = (revenue - social_deductible).mul_frac(12, 1);
             let tier = if annual <= b.health_lump_thresholds[0] {
                 0
             } else if annual <= b.health_lump_thresholds[1] {

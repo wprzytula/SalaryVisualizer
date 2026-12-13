@@ -54,6 +54,7 @@ pub fn to_hash(i: &Inputs) -> String {
         format!("pto={}", i.pto_days),
         format!("off={}", i.b2b_days_off),
         format!("lr={}", i.compare_lump_rate.0),
+        format!("grp={}", b(i.grouped)),
     ]
     .join("&")
 }
@@ -114,6 +115,7 @@ pub fn from_hash(hash: &str) -> Inputs {
             "pto" => i.pto_days = v.parse().unwrap_or(i.pto_days),
             "off" => i.b2b_days_off = v.parse().unwrap_or(i.b2b_days_off),
             "lr" => i.compare_lump_rate = rate().unwrap_or(i.compare_lump_rate),
+            "grp" => i.grouped = flag(),
             _ => {}
         }
     }

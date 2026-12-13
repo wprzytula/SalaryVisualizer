@@ -67,3 +67,14 @@ fn start_relief_minimum_health() {
     // minimalna zdrowotna 2026: 9% × 4 806 = 432,54
     assert_eq!(y.months[0].amount(K::Health), Money::zl_gr(432, 54));
 }
+
+#[test]
+fn lump_health_tier_uses_revenue_minus_social() {
+    let p = TaxYear::Y2026.params();
+    // 5 500 × 12 = 66 000, ale po odjęciu składek społecznych (21 459,48) = 44 540,52 → najniższy próg
+    let y = compute_year(&b2b(5_500, TaxForm::Lump(Rate::pct(12)), ZusStage::Full), p);
+    assert_eq!(y.months[0].amount(K::Health), Money::zl_gr(498, 35));
+    // 26 000 × 12 = 312 000; po składkach 290 540,52 → środkowy próg
+    let y = compute_year(&b2b(26_000, TaxForm::Lump(Rate::pct(12)), ZusStage::Full), p);
+    assert_eq!(y.months[0].amount(K::Health), Money::zl_gr(830, 58));
+}

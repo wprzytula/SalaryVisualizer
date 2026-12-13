@@ -174,6 +174,9 @@ fn compute_month(i: &EmploymentInput, p: &YearParams, gross: Money, ytd: &mut Yt
         let base = (taxable - kup_creative - kup_standard - social_t).clamp_non_negative().round_zl();
         d.tax_base = base;
 
+        // Uproszczenie: przy zleceniu płatnik pobiera zaliczki zawsze wg 12% (art. 41 ust. 1),
+        // a 32% dopłaca się w zeznaniu rocznym. Liczymy progresywnie od razu, żeby suma
+        // roczna (i porównania) odzwierciedlały faktyczny podatek za rok.
         let relief = if i.pit2 { monthly_relief(&p.pit) } else { Money::ZERO };
         let adv = scale_advance(&p.pit, ytd.tax_base, base, relief);
         ytd.tax_base += base;

@@ -199,3 +199,22 @@ td.sum { font-weight: 600; background: #f8fafc; }
 tr.best th::after { content: " ★"; color: #e8a33d; }
 .legend.small li { font-size: 0.78rem; }
 .note { margin-top: 0.75rem; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.card-head .control { margin: 0; }
+.card-head .control .label:empty { display: none; }
+.control .label:empty { display: none; }
+
+/* responsywność: nic nie może rozpychać kolumny */
+.layout > * { min-width: 0; }
+.legend { grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); }
+.stats { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); }
+.stat.compact .stat-value { font-size: 1.2rem; }
+@media (max-width: 600px) {
+  header { padding: 0.5rem 0.75rem 0; position: static; }
+  .row > .card, .row > .card.grow { flex-basis: 100%; }
+  .slider label { flex-wrap: wrap; }
+  .value-box input { width: 5.5rem; }
+  .card { padding: 0.8rem; }
+  .stats { grid-template-columns: 1fr 1fr; }
+  .stat-value { font-size: 1.15rem; }
+}

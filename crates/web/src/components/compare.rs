@@ -4,7 +4,8 @@ use leptos::prelude::*;
 use salary_core::compare::{CompareRow, Variant};
 use salary_core::{Component, ComponentKind, Money};
 
-use super::charts::{fmt_pct, has_employer, pct, segments};
+use super::charts::{fmt_pct, group_segments, has_employer, pct, segments};
+use super::controls::Choice;
 use crate::i18n::pl;
 use crate::state::Inputs;
 
@@ -24,12 +25,21 @@ fn avg_components(r: &CompareRow) -> Vec<Component> {
 pub fn Compare() -> impl IntoView {
     let inputs = expect_context::<RwSignal<Inputs>>();
     let rows = Memo::new(move |_| inputs.with(|i| i.compare()));
+    let grouped = Signal::derive(move || inputs.with(|i| i.grouped));
     let best_net = Memo::new(move |_| rows.with(|r| r.iter().map(|x| x.year.net()).max().unwrap_or(Money::ZERO)));
 
     view! {
         <div class="results">
             <section class="card">
-                <h2>"Na rękę — średnio miesięcznie"</h2>
+                <div class="card-head">
+                    <h2>"Na rękę — średnio miesięcznie"</h2>
+                    <Choice
+                        label=""
+                        options=vec![(false, "Szczegółowo".to_string()), (true, "Zgrupowane".to_string())]
+                        value=grouped
+                        on_change=Callback::new(move |g| inputs.update(|i| i.grouped = g))
+                    />
+                </div>
                 <p class="sub">
                     "Ten sam koszt pracodawcy/klienta za dzień pracy. Na UoP urlop jest płatny; na zleceniu i B2B dni wolne nie są opłacane."
                 </p>
@@ -42,7 +52,7 @@ pub fn Compare() -> impl IntoView {
                             .map(|r| {
                                 let comps = avg_components(r);
                                 let wp = has_employer(&comps);
-                                let segs = segments(&comps, wp);
+                                let segs = if grouped.get() { group_segments(&comps) } else { segments(&comps, wp) };
                                 let total = r.year.total_cost().mul_frac(1, 12);
                                 let net = r.year.net().mul_frac(1, 12);
                                 let width = pct(r.year.total_cost(), max);
@@ -82,28 +92,49 @@ pub fn Compare() -> impl IntoView {
                     }}
                 </div>
                 <ul class="legend inline small">
-                    {[
-                        ComponentKind::Net,
-                        ComponentKind::Ppk,
-                        ComponentKind::Pension,
-                        ComponentKind::Disability,
-                        ComponentKind::Health,
-                        ComponentKind::Pit,
-                        ComponentKind::BusinessCosts,
-                    ]
-                        .into_iter()
-                        .map(|k| {
-                            view! {
-                                <li>
-                                    <i style:background=super::colors::color(
-                                        k,
-                                        salary_core::Payer::Worker,
-                                    )></i>
-                                    {pl::kind(k)}
-                                </li>
-                            }
-                        })
-                        .collect_view()}
+                    {move || {
+                        if grouped.get() {
+                            salary_core::Group::ALL
+                                .into_iter()
+                                .map(|g| {
+                                    view! {
+                                        <li>
+                                            <i style:background=super::colors::group_color(g)></i>
+                                            {pl::group(g)}
+                                        </li>
+                                    }
+                                })
+                                .collect_view()
+                                .into_any()
+                        } else {
+                            [
+                                ComponentKind::Net,
+                                ComponentKind::Ppk,
+                                ComponentKind::Pension,
+                                ComponentKind::Disability,
+                                ComponentKind::Sickness,
+                                ComponentKind::Accident,
+                                ComponentKind::LaborFund,
+                                ComponentKind::Health,
+                                ComponentKind::Pit,
+                                ComponentKind::BusinessCosts,
+                            ]
+                                .into_iter()
+                                .map(|k| {
+                                    view! {
+                                        <li>
+                                            <i style:background=super::colors::color(
+                                                k,
+                                                salary_core::Payer::Worker,
+                                            )></i>
+                                            {pl::kind(k)}
+                                        </li>
+                                    }
+                                })
+                                .collect_view()
+                                .into_any()
+                        }
+                    }}
                 </ul>
             </section>
             <section class="card">
