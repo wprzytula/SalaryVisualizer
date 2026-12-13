@@ -348,3 +348,4 @@ details summary .export { margin-left: 0.75rem; vertical-align: middle; }
   color-scheme: dark;
 }
 :root[data-theme="oled"] .tooltip { border: 1px solid #333; }
+.derived { font-size: 0.85rem; font-weight: 600; margin: -0.3rem 0 0.8rem; font-variant-numeric: tabular-nums; }

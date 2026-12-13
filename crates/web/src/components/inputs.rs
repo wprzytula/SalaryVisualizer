@@ -68,14 +68,21 @@ fn EmploymentControls(zlecenie: bool) -> impl IntoView {
     view! {
         <section>
             <h3>"Wynagrodzenie"</h3>
-            <Slider
-                label="Brutto miesięcznie"
-                value=field(inputs, |i| money_to_f64(i.emp.gross))
-                on_change=setter(inputs, |i, v| i.emp.gross = f64_to_money(v))
-                min=0.0
-                max=60_000.0
-                step=100.0
-            />
+            {if zlecenie {
+                view! { <PayInput b2b=false /> }.into_any()
+            } else {
+                view! {
+                    <Slider
+                        label="Brutto miesięcznie"
+                        value=field(inputs, |i| money_to_f64(i.emp.gross))
+                        on_change=setter(inputs, |i, v| i.emp.gross = f64_to_money(v))
+                        min=0.0
+                        max=60_000.0
+                        step=100.0
+                    />
+                }
+                    .into_any()
+            }}
             <Slider
                 label="Udział pracy twórczej (koszty autorskie 50%)"
                 value=field(inputs, |i| rate_to_pct(i.emp.creative_share))
@@ -209,14 +216,7 @@ fn B2bControls() -> impl IntoView {
     view! {
         <section>
             <h3>"Działalność"</h3>
-            <Slider
-                label="Przychód miesięcznie (netto z faktur)"
-                value=field(inputs, |i| money_to_f64(i.b2b.revenue))
-                on_change=setter(inputs, |i, v| i.b2b.revenue = f64_to_money(v))
-                min=0.0
-                max=80_000.0
-                step=100.0
-            />
+            <PayInput b2b=true />
             <Slider
                 label="Koszty miesięcznie"
                 value=field(inputs, |i| money_to_f64(i.b2b.costs))
@@ -288,6 +288,96 @@ fn B2bControls() -> impl IntoView {
             />
         </section>
         <IkzeControls />
+    }
+}
+
+/// Stawka miesięczna albo godzinowa (zlecenie: brutto; B2B: netto z faktury).
+#[component]
+fn PayInput(b2b: bool) -> impl IntoView {
+    let inputs = expect_context::<RwSignal<Inputs>>();
+    let hourly = field(inputs, move |i| if b2b { i.b2b_hourly } else { i.zl_hourly });
+    let monthly_view = move || {
+        if b2b {
+            view! {
+                <Slider
+                    label="Przychód miesięcznie (netto z faktur)"
+                    value=field(inputs, |i| money_to_f64(i.b2b.revenue))
+                    on_change=setter(inputs, |i, v| i.b2b.revenue = f64_to_money(v))
+                    min=0.0
+                    max=80_000.0
+                    step=100.0
+                />
+            }
+                .into_any()
+        } else {
+            view! {
+                <Slider
+                    label="Brutto miesięcznie"
+                    value=field(inputs, |i| money_to_f64(i.emp.gross))
+                    on_change=setter(inputs, |i, v| i.emp.gross = f64_to_money(v))
+                    min=0.0
+                    max=60_000.0
+                    step=100.0
+                />
+            }
+                .into_any()
+        }
+    };
+    let hourly_view = move || {
+        view! {
+            <Slider
+                label=if b2b { "Stawka za godzinę (netto z faktury)" } else { "Stawka brutto za godzinę" }
+                value=field(inputs, move |i| money_to_f64(if b2b { i.b2b_rate } else { i.zl_rate }))
+                on_change=setter(
+                    inputs,
+                    move |i, v| {
+                        let m = f64_to_money(v);
+                        if b2b { i.b2b_rate = m } else { i.zl_rate = m }
+                    },
+                )
+                min=0.0
+                max=if b2b { 500.0 } else { 300.0 }
+                step=1.0
+                unit="zł/h"
+            />
+            <Slider
+                label="Godzin w miesiącu"
+                value=field(inputs, |i| i.hours as f64)
+                on_change=setter(inputs, |i, v: f64| i.hours = v.round().clamp(0.0, 744.0) as u32)
+                min=0.0
+                max=250.0
+                step=1.0
+                unit="h"
+                hint="Pełny etat to średnio ok. 168 h miesięcznie."
+            />
+            <p class="derived">
+                {move || {
+                    inputs
+                        .with(|i| {
+                            let (m, what) = if b2b {
+                                (i.b2b().revenue, "przychodu")
+                            } else {
+                                (i.employment(salary_core::employment::EmploymentContract::Zlecenie).gross, "brutto")
+                            };
+                            format!("= {} zł {what} miesięcznie", m.fmt_pl())
+                        })
+                }}
+            </p>
+        }
+    };
+    view! {
+        <Choice
+            label="Stawka"
+            options=vec![(false, "Miesięczna".to_string()), (true, "Godzinowa".to_string())]
+            value=hourly
+            on_change=setter(
+                inputs,
+                move |i, v| {
+                    if b2b { i.b2b_hourly = v } else { i.zl_hourly = v }
+                },
+            )
+        />
+        {move || if hourly.get() { hourly_view().into_any() } else { monthly_view() }}
     }
 }
 

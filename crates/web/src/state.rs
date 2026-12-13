@@ -44,6 +44,16 @@ pub struct Inputs {
     pub grouped: bool,
     /// Pasek i pierścień: wartości roczne zamiast przeciętnego miesiąca.
     pub yearly: bool,
+    /// Zlecenie: stawka godzinowa zamiast miesięcznej.
+    pub zl_hourly: bool,
+    /// Zlecenie: stawka brutto za godzinę.
+    pub zl_rate: Money,
+    /// B2B: stawka godzinowa zamiast miesięcznej.
+    pub b2b_hourly: bool,
+    /// B2B: stawka netto (z faktury) za godzinę.
+    pub b2b_rate: Money,
+    /// Liczba godzin w miesiącu (przy stawce godzinowej).
+    pub hours: u32,
     /// IKZE — wspólne dla wszystkich form (żeby porównanie było uczciwe).
     pub ikze: IkzeInput,
 }
@@ -62,6 +72,11 @@ impl Default for Inputs {
             compare_lump_rate: Rate::pct(12),
             grouped: false,
             yearly: false,
+            zl_hourly: false,
+            zl_rate: Money::zl(60),
+            b2b_hourly: false,
+            b2b_rate: Money::zl(100),
+            hours: 168,
             // Kwota ponad limitem = „wpłacam maksimum” (silnik ogranicza do limitu).
             ikze: IkzeInput { enabled: false, yearly: Money::zl(1_000_000), limit: IkzeLimit::Standard },
         }
@@ -70,11 +85,39 @@ impl Default for Inputs {
 
 impl Inputs {
     pub fn employment(&self, contract: EmploymentContract) -> EmploymentInput {
-        EmploymentInput { contract, ikze: self.ikze, ..self.emp.clone() }
+        let gross = if contract == EmploymentContract::Zlecenie && self.zl_hourly {
+            self.zl_rate.mul_frac(self.hours as i64, 1)
+        } else {
+            self.emp.gross
+        };
+        EmploymentInput { contract, gross, ikze: self.ikze, ..self.emp.clone() }
     }
 
     pub fn b2b(&self) -> B2bInput {
-        B2bInput { ikze: self.ikze, ..self.b2b.clone() }
+        let revenue = if self.b2b_hourly { self.b2b_rate.mul_frac(self.hours as i64, 1) } else { self.b2b.revenue };
+        B2bInput { revenue, ikze: self.ikze, ..self.b2b.clone() }
+    }
+
+    /// Kwota na osi X wykresów: brutto (UoP/zlecenie) lub przychód (B2B) — po uwzględnieniu stawki godzinowej.
+    pub fn amount(&self) -> Money {
+        match self.mode {
+            Mode::B2b => self.b2b().revenue,
+            Mode::Zlecenie => self.employment(EmploymentContract::Zlecenie).gross,
+            _ => self.emp.gross,
+        }
+    }
+
+    /// Kopia z podaną kwotą miesięczną (wyłącza stawkę godzinową) — do krzywej.
+    pub fn with_amount(&self, m: Money) -> Inputs {
+        let mut j = self.clone();
+        j.zl_hourly = false;
+        j.b2b_hourly = false;
+        if j.is_b2b() {
+            j.b2b.revenue = m;
+        } else {
+            j.emp.gross = m;
+        }
+        j
     }
 
     pub fn ikze_limit(&self) -> Money {

@@ -34,20 +34,13 @@ pub fn Results() -> impl IntoView {
 
     let curve = Memo::new(move |_| {
         inputs.with(|i| {
-            let current = if i.is_b2b() { i.b2b.revenue } else { i.emp.gross };
+            let current = i.amount();
             let max = (current.as_f64_zl() * 2.0).max(20_000.0);
             let n = 80;
             (0..=n)
                 .map(|k| {
                     let x = max * k as f64 / n as f64;
-                    let mut j = i.clone();
-                    let m = Money::grosze((x * 100.0) as i64);
-                    if j.is_b2b() {
-                        j.b2b.revenue = m;
-                    } else {
-                        j.emp.gross = m;
-                    }
-                    let y = j.compute();
+                    let y = i.with_amount(Money::grosze((x * 100.0) as i64)).compute();
                     CurvePoint {
                         x,
                         net: y.net().as_f64_zl() / 12.0,
@@ -59,7 +52,7 @@ pub fn Results() -> impl IntoView {
         })
     });
     let current_x = Signal::derive(move || {
-        inputs.with(|i| if i.is_b2b() { i.b2b.revenue } else { i.emp.gross }.as_f64_zl())
+        inputs.with(|i| i.amount().as_f64_zl())
     });
 
     view! {
