@@ -11,8 +11,12 @@ use crate::money::Money;
 pub enum ComponentKind {
     /// Wynagrodzenie netto „na rękę”.
     Net,
+    /// Benefity pozapłacowe (karta sportowa, pakiet medyczny…) — świadczenie w naturze.
+    Benefits,
     /// Wpłata do PPK.
     Ppk,
+    /// Wpłata na IKZE (z wynagrodzenia netto).
+    Ikze,
     /// Składka emerytalna.
     Pension,
     /// Składka rentowa.
@@ -34,15 +38,24 @@ pub enum ComponentKind {
 }
 
 impl Group {
-    pub const ALL: [Group; 6] =
-        [Group::Pocket, Group::Savings, Group::Pension, Group::Insurance, Group::Tax, Group::Costs];
+    pub const ALL: [Group; 7] = [
+        Group::Pocket,
+        Group::Benefits,
+        Group::Pension,
+        Group::Savings,
+        Group::Insurance,
+        Group::Tax,
+        Group::Costs,
+    ];
 }
 
 impl ComponentKind {
     /// Kolejność wyświetlania: od „Twoje pieniądze” do „państwo”.
-    pub const ALL: [ComponentKind; 11] = [
+    pub const ALL: [ComponentKind; 13] = [
         ComponentKind::Net,
+        ComponentKind::Benefits,
         ComponentKind::Ppk,
+        ComponentKind::Ikze,
         ComponentKind::Pension,
         ComponentKind::Disability,
         ComponentKind::Sickness,
@@ -58,7 +71,8 @@ impl ComponentKind {
         use ComponentKind::*;
         match self {
             Net => Group::Pocket,
-            Ppk => Group::Savings,
+            Benefits => Group::Benefits,
+            Ppk | Ikze => Group::Savings,
             Pension => Group::Pension,
             Disability | Sickness | Accident | LaborFund | Fgsp => Group::Insurance,
             Health | Pit => Group::Tax,
@@ -72,9 +86,11 @@ impl ComponentKind {
 pub enum Group {
     /// Na rękę.
     Pocket,
-    /// Oszczędności (PPK).
+    /// Benefity w naturze.
+    Benefits,
+    /// Emerytura — III filar (PPK, IKZE).
     Savings,
-    /// Przyszła emerytura (ZUS, konto/subkonto).
+    /// Emerytura — I filar (ZUS, konto/subkonto).
     Pension,
     /// Ubezpieczenia i fundusze.
     Insurance,
@@ -103,7 +119,7 @@ pub struct Component {
 /// Szczegóły podatkowe miesiąca — do tabeli i objaśnień.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TaxDetails {
-    /// Przychód podatkowy (UoP: brutto + PPK pracodawcy).
+    /// Przychód podatkowy (UoP: brutto + benefity + PPK pracodawcy).
     pub revenue: Money,
     /// Przychód zwolniony z PIT (ulga dla młodych).
     pub exempt_revenue: Money,
@@ -115,6 +131,8 @@ pub struct TaxDetails {
     pub social_deducted: Money,
     /// Odliczona składka zdrowotna (B2B liniowy/ryczałt).
     pub health_deducted: Money,
+    /// Odliczone wpłaty na IKZE.
+    pub ikze_deducted: Money,
     /// Podstawa opodatkowania (zaokrąglona do zł).
     pub tax_base: Money,
     /// Podatek przed kwotą zmniejszającą.
@@ -206,6 +224,7 @@ impl YearBreakdown {
             d.kup_creative += x.kup_creative;
             d.social_deducted += x.social_deducted;
             d.health_deducted += x.health_deducted;
+            d.ikze_deducted += x.ikze_deducted;
             d.tax_base += x.tax_base;
             d.tax_before_relief += x.tax_before_relief;
             d.relief += x.relief;

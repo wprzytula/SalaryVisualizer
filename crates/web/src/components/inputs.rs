@@ -2,7 +2,7 @@
 
 use leptos::prelude::*;
 use salary_core::b2b::{LUMP_RATES, TaxForm, ZusStage};
-use salary_core::{Money, Rate, TaxYear};
+use salary_core::{IkzeLimit, Money, Rate, TaxYear};
 
 use super::controls::{Choice, Slider, Toggle};
 use crate::i18n::pl;
@@ -130,6 +130,28 @@ fn EmploymentControls(zlecenie: bool) -> impl IntoView {
                     </section>
                 }
             })}
+        <section>
+            <h3>"Benefity od pracodawcy"</h3>
+            <Slider
+                label="Wartość benefitów miesięcznie"
+                value=field(inputs, |i| money_to_f64(i.emp.benefits))
+                on_change=setter(inputs, |i, v| i.emp.benefits = f64_to_money(v))
+                min=0.0
+                max=3_000.0
+                step=10.0
+                hint="Część finansowana przez pracodawcę (karta sportowa, pakiet medyczny…). Nie dostajesz jej w gotówce, ale płacisz od niej ZUS, składkę zdrowotną i podatek."
+            />
+            <Slider
+                label="Twoja dopłata do benefitów"
+                value=field(inputs, |i| money_to_f64(i.emp.benefit_copay))
+                on_change=setter(inputs, |i, v| i.emp.benefit_copay = f64_to_money(v))
+                min=0.0
+                max=1_000.0
+                step=10.0
+                hint="Potrącana z wynagrodzenia netto."
+            />
+        </section>
+        <IkzeControls />
         <section>
             <h3>"PPK"</h3>
             <Toggle
@@ -265,6 +287,78 @@ fn B2bControls() -> impl IntoView {
                 on_change=setter(inputs, |i, v| i.b2b.sickness = v)
             />
         </section>
+        <IkzeControls />
+    }
+}
+
+/// IKZE — wspólne dla wszystkich trybów.
+#[component]
+fn IkzeControls() -> impl IntoView {
+    let inputs = expect_context::<RwSignal<Inputs>>();
+    let off = field(inputs, |i| !i.ikze.enabled);
+    let limit = Memo::new(move |_| inputs.with(|i| i.ikze_limit()));
+    let label = move |l: IkzeLimit| {
+        let p = inputs.with(|i| i.year.params());
+        match l {
+            IkzeLimit::Standard => format!("1,2× ({} zł)", l.amount(p).fmt_pl_zl()),
+            IkzeLimit::Business => format!("1,8× ({} zł)", l.amount(p).fmt_pl_zl()),
+        }
+    };
+    view! {
+        <section>
+            <h3>"IKZE"</h3>
+            <Toggle
+                label="Wpłacam na IKZE"
+                value=field(inputs, |i| i.ikze.enabled)
+                on_change=setter(inputs, |i, v| i.ikze.enabled = v)
+                hint="Wpłaty odliczasz od dochodu (na ryczałcie — od przychodu), więc płacisz niższy podatek. W praktyce ulga wraca jako zwrot w zeznaniu rocznym; tu rozkładamy ją na miesiące."
+            />
+            {move || {
+                view! {
+                    <Choice
+                        label="Roczny limit wpłat"
+                        options=IkzeLimit::ALL.iter().map(|l| (*l, label(*l))).collect()
+                        value=field(inputs, |i| i.ikze.limit)
+                        on_change=setter(inputs, |i, l| i.ikze.limit = l)
+                    />
+                }
+            }}
+            <small class="hint ikze-hint">
+                "1,8× przysługuje osobom prowadzącym działalność gospodarczą (także obok etatu)."
+            </small>
+            {move || {
+                let max = limit.get().as_f64_zl();
+                view! {
+                    <Slider
+                        label="Wpłata roczna"
+                        value=field(inputs, |i| i.ikze.yearly.min(i.ikze_limit()).as_f64_zl())
+                        on_change=setter(inputs, |i, v| i.ikze.yearly = f64_to_money(v))
+                        min=0.0
+                        max=max
+                        step=1.0
+                        disabled=off
+                    />
+                }
+            }}
+            <div class="ikze-quick">
+                <button
+                    class="mini"
+                    prop:disabled=off
+                    on:click=move |_| inputs.update(|i| i.ikze.yearly = Money::zl(1_000_000))
+                >
+                    "Maksymalnie"
+                </button>
+                <span class="hint">
+                    {move || {
+                        inputs
+                            .with(|i| {
+                                let y = i.ikze.yearly.min(i.ikze_limit());
+                                format!("≈ {} zł miesięcznie", y.mul_frac(1, 12).fmt_pl_zl())
+                            })
+                    }}
+                </span>
+            </div>
+        </section>
     }
 }
 
@@ -374,5 +468,6 @@ fn CompareControls() -> impl IntoView {
                 on_change=setter(inputs, |i, v| i.emp.under26 = v)
             />
         </section>
+        <IkzeControls />
     }
 }

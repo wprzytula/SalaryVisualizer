@@ -78,3 +78,36 @@ fn lump_health_tier_uses_revenue_minus_social() {
     let y = compute_year(&b2b(26_000, TaxForm::Lump(Rate::pct(12)), ZusStage::Full), p);
     assert_eq!(y.months[0].amount(K::Health), Money::zl_gr(830, 58));
 }
+
+#[test]
+fn lump_ikze_deducted_from_revenue() {
+    use salary_core::{IkzeInput, IkzeLimit};
+    let p = TaxYear::Y2026.params();
+    let plain = compute_year(&b2b(20_000, TaxForm::Lump(Rate::pct(12)), ZusStage::Full), p);
+    let mut i = b2b(20_000, TaxForm::Lump(Rate::pct(12)), ZusStage::Full);
+    i.ikze = IkzeInput { enabled: true, yearly: Money::zl(16_956), limit: IkzeLimit::Business };
+    let y = compute_year(&i, p);
+    // 1 413 zł/mies. × 12% = 169,56 mniej podatku miesięcznie (± zaokrąglenie do zł)
+    let saved = plain.amount(K::Pit) - y.amount(K::Pit);
+    assert!((saved - Money::zl_gr(2034, 72)).as_grosze().abs() <= 12 * 100, "{saved}");
+    assert_eq!(y.amount(K::Health), plain.amount(K::Health));
+    assert_eq!(y.total_cost(), plain.total_cost());
+}
+
+#[test]
+fn ikze_never_makes_b2b_net_negative() {
+    use salary_core::{IkzeInput, IkzeLimit};
+    let p = TaxYear::Y2026.params();
+    for revenue in [0, 2_000, 5_000, 40_000] {
+        for form in [TaxForm::Scale, TaxForm::Linear, TaxForm::Lump(Rate::pct(12))] {
+            let mut i = b2b(revenue, form, ZusStage::Full);
+            i.ikze = IkzeInput { enabled: true, yearly: Money::zl(1_000_000), limit: IkzeLimit::Business };
+            for m in &compute_year(&i, p).months {
+                // Przy bardzo niskim przychodzie netto bywa ujemne już przez sam ZUS — pomijamy.
+                if revenue >= 5_000 {
+                    assert!(m.net() >= Money::ZERO, "{form:?} {revenue}: {}", m.net());
+                }
+            }
+        }
+    }
+}

@@ -218,3 +218,20 @@ tr.best th::after { content: " ★"; color: #e8a33d; }
   .stats { grid-template-columns: 1fr 1fr; }
   .stat-value { font-size: 1.15rem; }
 }
+
+/* IKZE */
+.ikze-hint { margin: -0.3rem 0 0.6rem; }
+.ikze-quick { display: flex; align-items: center; gap: 0.6rem; margin-top: -0.2rem; }
+.ikze-quick .hint { margin: 0; }
+button.mini {
+  font: inherit;
+  font-size: 0.8rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--text);
+  cursor: pointer;
+}
+button.mini:hover:not(:disabled) { border-color: var(--accent); }
+button.mini:disabled { opacity: 0.5; cursor: default; }

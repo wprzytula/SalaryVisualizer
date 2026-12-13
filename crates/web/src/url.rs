@@ -2,7 +2,7 @@
 //! Wszystko zostaje w przeglądarce — bez serwera.
 
 use salary_core::b2b::{TaxForm, ZusStage};
-use salary_core::{Money, Rate, TaxYear};
+use salary_core::{IkzeLimit, Money, Rate, TaxYear};
 
 use crate::state::{Inputs, Mode};
 
@@ -55,6 +55,11 @@ pub fn to_hash(i: &Inputs) -> String {
         format!("off={}", i.b2b_days_off),
         format!("lr={}", i.compare_lump_rate.0),
         format!("grp={}", b(i.grouped)),
+        format!("bn={}", zl(e.benefits)),
+        format!("bd={}", zl(e.benefit_copay)),
+        format!("ikze={}", b(i.ikze.enabled)),
+        format!("ik={}", zl(i.ikze.yearly)),
+        format!("il={}", if i.ikze.limit == IkzeLimit::Business { "b" } else { "s" }),
     ]
     .join("&")
 }
@@ -116,6 +121,11 @@ pub fn from_hash(hash: &str) -> Inputs {
             "off" => i.b2b_days_off = v.parse().unwrap_or(i.b2b_days_off),
             "lr" => i.compare_lump_rate = rate().unwrap_or(i.compare_lump_rate),
             "grp" => i.grouped = flag(),
+            "bn" => i.emp.benefits = money().unwrap_or_default().clamp_non_negative(),
+            "bd" => i.emp.benefit_copay = money().unwrap_or_default().clamp_non_negative(),
+            "ikze" => i.ikze.enabled = flag(),
+            "ik" => i.ikze.yearly = money().unwrap_or(i.ikze.yearly).clamp_non_negative(),
+            "il" => i.ikze.limit = if v == "b" { IkzeLimit::Business } else { IkzeLimit::Standard },
             _ => {}
         }
     }

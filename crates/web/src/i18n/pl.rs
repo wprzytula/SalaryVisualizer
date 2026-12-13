@@ -6,7 +6,9 @@ use salary_core::{ComponentKind as K, Group, Payer};
 pub fn kind(kind: K) -> &'static str {
     match kind {
         K::Net => "Na rękę",
+        K::Benefits => "Benefity",
         K::Ppk => "PPK",
+        K::Ikze => "IKZE",
         K::Pension => "Emerytalna",
         K::Disability => "Rentowa",
         K::Sickness => "Chorobowa",
@@ -22,7 +24,9 @@ pub fn kind(kind: K) -> &'static str {
 pub fn kind_desc(kind: K) -> &'static str {
     match kind {
         K::Net => "Kwota przelewana na Twoje konto.",
+        K::Benefits => "Karta sportowa, opieka medyczna itp. — świadczenie w naturze: opodatkowane i oskładkowane, ale niewypłacane. Część pracownika to jego dopłata potrącana z pensji.",
         K::Ppk => "Pracownicze Plany Kapitałowe — Twoje oszczędności (wpłata podstawowa i dodatkowa).",
+        K::Ikze => "Twoja wpłata na Indywidualne Konto Zabezpieczenia Emerytalnego — odliczana od podstawy opodatkowania.",
         K::Pension => "Trafia na Twoje konto w ZUS i zwiększa przyszłą emeryturę.",
         K::Disability => "Ubezpieczenie na wypadek niezdolności do pracy (renta).",
         K::Sickness => "Finansuje zasiłek chorobowy i macierzyński.",
@@ -44,7 +48,7 @@ pub fn payer(p: Payer) -> &'static str {
 
 /// Etykieta składnika; `with_payer` — dopisuje stronę (pracownik/pracodawca).
 pub fn component(k: K, p: Payer, with_payer: bool) -> String {
-    if with_payer && k != K::Net && k != K::Pit && k != K::Health && k != K::BusinessCosts {
+    if with_payer && k != K::Net && k != K::Ikze && k != K::Pit && k != K::Health && k != K::BusinessCosts {
         format!("{} ({})", kind(k), payer(p))
     } else {
         kind(k).to_string()
@@ -54,8 +58,9 @@ pub fn component(k: K, p: Payer, with_payer: bool) -> String {
 pub fn group(g: Group) -> &'static str {
     match g {
         Group::Pocket => "Na rękę",
-        Group::Savings => "Oszczędności PPK",
-        Group::Pension => "Przyszła emerytura (ZUS)",
+        Group::Benefits => "Benefity",
+        Group::Savings => "Emerytura — III filar",
+        Group::Pension => "Emerytura — I filar",
         Group::Insurance => "Ubezpieczenia i fundusze",
         Group::Tax => "Podatek i składka zdrowotna",
         Group::Costs => "Koszty firmy",
@@ -65,8 +70,9 @@ pub fn group(g: Group) -> &'static str {
 pub fn group_desc(g: Group) -> &'static str {
     match g {
         Group::Pocket => "Kwota przelewana na Twoje konto.",
-        Group::Savings => "Wpłaty pracownika i pracodawcy do PPK.",
-        Group::Pension => "Składki emerytalne — zapisywane na Twoim koncie w ZUS.",
+        Group::Benefits => "Benefity pozapłacowe (wartość od pracodawcy i Twoja dopłata).",
+        Group::Savings => "Dobrowolne oszczędzanie na emeryturę: PPK (wpłaty pracownika i pracodawcy) i IKZE.",
+        Group::Pension => "Składki emerytalne — zapisywane na Twoim koncie w ZUS (system publiczny).",
         Group::Insurance => "Rentowa, chorobowa, wypadkowa, Fundusz Pracy, FGŚP.",
         Group::Tax => "PIT i składka zdrowotna (NFZ).",
         Group::Costs => "Koszty prowadzenia działalności.",

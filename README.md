@@ -15,6 +15,9 @@ i natychmiastową, wizualną prezentacją zmian.
 - Suwaki i przełączniki z natychmiastowym przeliczaniem: brutto/przychód, koszty autorskie 50%
   (udział pracy twórczej, limit 120 000 zł wspólny z ulgą dla młodych), PPK obu stron, PIT-2,
   KUP dla dojeżdżających, ulga dla młodych, student na zleceniu, etap ZUS i forma opodatkowania B2B.
+- Benefity od pracodawcy (wartość i dopłata pracownika) — oskładkowane i opodatkowane, ale niewypłacane.
+- IKZE z limitem 1,2× lub 1,8× (działalność gospodarcza) prognozowanego przeciętnego wynagrodzenia;
+  odliczenie od dochodu, a na ryczałcie od przychodu.
 - Wykresy: pasek składników, wykres pierścieniowy, kolumny miesiąc po miesiącu (próg 32%,
   limit 30-krotności, wyczerpanie limitu kosztów autorskich), krzywa netto vs brutto z krańcową
   „stopą zatrzymania”, porównanie form zatrudnienia; widok szczegółowy lub zgrupowany.
@@ -46,6 +49,9 @@ Testy silnika: `cargo test -p salary-core`.
 - Zlecenie: zaliczki liczone progresywnie (w praktyce płatnik pobiera 12%, a różnicę rozlicza się w PIT rocznym).
 - B2B: zdrowotna od dochodu bieżącego miesiąca, próg ryczałtowej zdrowotnej od rocznego przychodu
   pomniejszonego o składki społeczne, parametry roku składkowego (luty–styczeń) dla całego roku.
+- Benefity: zawsze objęte ZUS (bez zwolnień, np. z ZFŚS).
+- IKZE: ulga rozłożona na miesiące wpłat (w praktyce zwrot w zeznaniu rocznym); wpłata najwyżej
+  do kwoty dostępnej gotówki.
 - Po wyczerpaniu limitu kosztów autorskich stosowane są zwykłe KUP (przeważająca praktyka, kwestia sporna).
 - 2027: podstawy ryczałtowej składki zdrowotnej to prognoza (GUS opublikuje dane za Q4 2026 w styczniu 2027).
 - Nieuwzględnione: Mały ZUS Plus, IP Box, danina solidarnościowa, wspólne rozliczenie, premie.

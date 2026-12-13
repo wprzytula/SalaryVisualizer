@@ -126,7 +126,16 @@ fn SummaryCards(#[prop(into)] year: Signal<YearBreakdown>, #[prop(into)] is_b2b:
         }
     };
     let net_m = Signal::derive(move || year.with(|y| format!("{} zł", y.net().mul_frac(1, 12).fmt_pl())));
-    let net_y = Signal::derive(move || year.with(|y| format!("rocznie {} zł", y.net().fmt_pl_zl())));
+    let net_y = Signal::derive(move || {
+        year.with(|y| {
+            let ikze = y.amount(salary_core::ComponentKind::Ikze);
+            if ikze > salary_core::Money::ZERO {
+                format!("rocznie {} zł · plus IKZE {} zł", y.net().fmt_pl_zl(), ikze.fmt_pl_zl())
+            } else {
+                format!("rocznie {} zł", y.net().fmt_pl_zl())
+            }
+        })
+    });
     let first = Signal::derive(move || {
         year.with(|y| {
             let a = y.months[0].net();
@@ -273,6 +282,7 @@ fn MonthTable(#[prop(into)] year: Signal<YearBreakdown>, #[prop(into)] with_paye
                                     {detail_row("Koszty uzyskania (zwykłe)", |d| d.kup_standard)}
                                     {detail_row("Koszty autorskie 50%", |d| d.kup_creative)}
                                     {detail_row("Przychód zwolniony (ulga dla młodych)", |d| d.exempt_revenue)}
+                                    {detail_row("Odliczenie IKZE", |d| d.ikze_deducted)}
                                     {detail_row("Podstawa opodatkowania", |d| d.tax_base)}
                                 </tbody>
                             </table>

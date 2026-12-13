@@ -4,7 +4,7 @@ use salary_core::b2b::{self, B2bInput};
 use salary_core::employment::{self, EmploymentContract, EmploymentInput};
 use salary_core::compare::{self, CompareInput, CompareRow};
 use salary_core::b2b::TaxForm;
-use salary_core::{Money, Rate, TaxYear, YearBreakdown};
+use salary_core::{IkzeInput, IkzeLimit, Money, Rate, TaxYear, YearBreakdown};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Mode {
@@ -42,6 +42,8 @@ pub struct Inputs {
     pub compare_lump_rate: Rate,
     /// Widok zgrupowany (kilka kategorii zamiast wszystkich składników).
     pub grouped: bool,
+    /// IKZE — wspólne dla wszystkich form (żeby porównanie było uczciwe).
+    pub ikze: IkzeInput,
 }
 
 impl Default for Inputs {
@@ -57,13 +59,23 @@ impl Default for Inputs {
             b2b_days_off: 26,
             compare_lump_rate: Rate::pct(12),
             grouped: false,
+            // Kwota ponad limitem = „wpłacam maksimum” (silnik ogranicza do limitu).
+            ikze: IkzeInput { enabled: false, yearly: Money::zl(1_000_000), limit: IkzeLimit::Standard },
         }
     }
 }
 
 impl Inputs {
     pub fn employment(&self, contract: EmploymentContract) -> EmploymentInput {
-        EmploymentInput { contract, ..self.emp.clone() }
+        EmploymentInput { contract, ikze: self.ikze, ..self.emp.clone() }
+    }
+
+    pub fn b2b(&self) -> B2bInput {
+        B2bInput { ikze: self.ikze, ..self.b2b.clone() }
+    }
+
+    pub fn ikze_limit(&self) -> Money {
+        self.ikze.limit.amount(self.year.params())
     }
 
     /// Wynik dla bieżącego trybu (Porównanie → UoP).
@@ -72,16 +84,18 @@ impl Inputs {
         match self.mode {
             Mode::Uop | Mode::Compare => employment::compute_year(&self.employment(EmploymentContract::Uop), p),
             Mode::Zlecenie => employment::compute_year(&self.employment(EmploymentContract::Zlecenie), p),
-            Mode::B2b => b2b::compute_year(&self.b2b, p),
+            Mode::B2b => b2b::compute_year(&self.b2b(), p),
         }
     }
 
     pub fn compare(&self) -> Vec<CompareRow> {
         let forms = [TaxForm::Scale, TaxForm::Linear, TaxForm::Lump(self.compare_lump_rate)];
+        let employment = self.employment(EmploymentContract::Uop);
+        let b2b = self.b2b();
         compare::compare(
             &CompareInput {
-                employment: &self.emp,
-                b2b: &self.b2b,
+                employment: &employment,
+                b2b: &b2b,
                 pto_days: self.pto_days,
                 days_off: self.b2b_days_off,
                 b2b_forms: &forms,

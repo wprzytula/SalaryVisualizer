@@ -9,6 +9,7 @@
 //! przy stałym dochodzie suma roczna jest taka sama jak przy metodzie narastającej.
 
 use crate::breakdown::{Components, ComponentKind as K, MonthBreakdown, Payer, TaxDetails, YearBreakdown};
+use crate::ikze::{IkzeInput, IkzeLimit};
 use crate::money::{Money, Rate};
 use crate::params::YearParams;
 use crate::pit::{monthly_relief, scale_advance};
@@ -57,6 +58,7 @@ pub struct B2bInput {
     /// Dobrowolna składka chorobowa.
     pub sickness: bool,
     pub accident_rate: Rate,
+    pub ikze: IkzeInput,
 }
 
 impl B2bInput {
@@ -68,6 +70,7 @@ impl B2bInput {
             zus: ZusStage::Full,
             sickness: true,
             accident_rate: p.zus.accident_default,
+            ikze: IkzeInput { limit: IkzeLimit::Business, ..IkzeInput::OFF },
         }
     }
 }
@@ -80,11 +83,11 @@ struct Ytd {
 
 pub fn compute_year(input: &B2bInput, p: &YearParams) -> YearBreakdown {
     let mut ytd = Ytd::default();
-    let months = (0..12).map(|_| compute_month(input, p, &mut ytd)).collect();
+    let months = (0..12).map(|m| compute_month(input, p, m, &mut ytd)).collect();
     YearBreakdown { months }
 }
 
-fn compute_month(i: &B2bInput, p: &YearParams, ytd: &mut Ytd) -> MonthBreakdown {
+fn compute_month(i: &B2bInput, p: &YearParams, month: usize, ytd: &mut Ytd) -> MonthBreakdown {
     let b = &p.b2b;
     let mut d = TaxDetails::default();
     let revenue = i.revenue;
@@ -136,44 +139,60 @@ fn compute_month(i: &B2bInput, p: &YearParams, ytd: &mut Ytd) -> MonthBreakdown 
     // --- PIT ---
     d.revenue = revenue;
     d.social_deducted = social_deductible;
-    let pit = match i.form {
-        TaxForm::Scale => {
-            let base = income.clamp_non_negative().round_zl();
-            d.tax_base = base;
-            let adv = scale_advance(&p.pit, ytd.tax_base, base, monthly_relief(&p.pit));
-            ytd.tax_base += base;
-            d.tax_before_relief = adv.tax_before_relief;
-            d.relief = adv.relief;
-            d.second_bracket = adv.second_bracket;
-            adv.advance
-        }
+    // Odliczenie zdrowotnej (liniowy: do rocznego limitu; ryczałt: 50%) i kwota, od której
+    // odlicza się IKZE: dochód (skala, liniowy) lub przychód (ryczałt). IKZE nie zmienia zdrowotnej.
+    let (health_ded, deductible_from) = match i.form {
+        TaxForm::Scale => (Money::ZERO, income.clamp_non_negative()),
         TaxForm::Linear => {
             let room = (b.health_linear_deduction_limit - ytd.health_deducted).clamp_non_negative();
             let ded = health.min(room).min(income.clamp_non_negative());
-            ytd.health_deducted += ded;
-            d.health_deducted = ded;
-            let base = (income - ded).clamp_non_negative().round_zl();
-            d.tax_base = base;
-            let tax = base.mul_rate(p.pit.linear_rate);
-            d.tax_before_relief = tax;
-            tax.round_zl()
+            (ded, (income - ded).clamp_non_negative())
         }
-        TaxForm::Lump(rate) => {
+        TaxForm::Lump(_) => {
             let ded = health.mul_rate(b.health_lump_deduction);
-            d.health_deducted = ded;
-            let base = (revenue - social_deductible - ded).clamp_non_negative().round_zl();
-            d.tax_base = base;
-            let tax = base.mul_rate(rate);
-            d.tax_before_relief = tax;
-            tax.round_zl()
+            (ded, (revenue - social_deductible - ded).clamp_non_negative())
         }
     };
+    if i.form != TaxForm::Scale {
+        d.health_deducted = health_ded;
+    }
+    // Podatek przy danym odliczeniu IKZE (bez zmiany stanu narastającego).
+    let tax_for = |ikze_ded: Money| {
+        let base = (deductible_from - ikze_ded).round_zl();
+        match i.form {
+            TaxForm::Scale => {
+                let adv = scale_advance(&p.pit, ytd.tax_base, base, monthly_relief(&p.pit));
+                (base, adv.tax_before_relief, adv.relief, adv.second_bracket, adv.advance)
+            }
+            TaxForm::Linear | TaxForm::Lump(_) => {
+                let rate = if let TaxForm::Lump(r) = i.form { r } else { p.pit.linear_rate };
+                let tax = base.mul_rate(rate);
+                (base, tax, Money::ZERO, false, tax.round_zl())
+            }
+        }
+    };
+    // IKZE: wpłata najwyżej z dostępnej gotówki, odliczenie najwyżej do podstawy.
+    let cash_before_ikze = (revenue - i.costs - social_deductible - labor - health - tax_for(Money::ZERO).4)
+        .clamp_non_negative();
+    let ikze = i.ikze.monthly_contribution(p, month).min(cash_before_ikze);
+    d.ikze_deducted = ikze.min(deductible_from);
+    let (base, tax_before_relief, relief, second_bracket, pit) = tax_for(d.ikze_deducted);
+    d.tax_base = base;
+    d.tax_before_relief = tax_before_relief;
+    d.relief = relief;
+    d.second_bracket = second_bracket;
+    match i.form {
+        TaxForm::Scale => ytd.tax_base += base,
+        TaxForm::Linear => ytd.health_deducted += health_ded,
+        TaxForm::Lump(_) => {}
+    }
 
-    let net = revenue - i.costs - social_deductible - labor - health - pit;
+    let net = revenue - i.costs - social_deductible - labor - health - pit - ikze;
 
     let mut c = Components::default();
     let w = Payer::Worker;
     c.push(K::Net, w, net);
+    c.push(K::Ikze, w, ikze);
     c.push(K::Pension, w, pension);
     c.push(K::Disability, w, disability);
     c.push(K::Sickness, w, sickness);

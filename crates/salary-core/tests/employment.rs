@@ -180,3 +180,63 @@ fn uop_with_ppk_employer_part_taxed() {
     assert_eq!(m.amount(K::Pit), Money::zl(723));
     assert_eq!(m.net(), Money::zl_gr(6929, 39));
 }
+
+#[test]
+fn uop_benefits_are_taxed_but_not_paid_out() {
+    let p = TaxYear::Y2026.params();
+    let mut i = uop(10_000, TaxYear::Y2026);
+    i.benefits = Money::zl(300);
+    i.benefit_copay = Money::zl(50);
+    let m = &compute_year(&i, p).months[0];
+    // Podstawa ZUS 10 300: 1 005,28 + 154,50 + 252,35 = 1 412,13
+    assert_eq!(m.amount_by(K::Pension, Payer::Worker), Money::zl_gr(1005, 28));
+    // Zdrowotna: 9% × 8 887,87 = 799,91
+    assert_eq!(m.amount(K::Health), Money::zl_gr(799, 91));
+    // Podstawa PIT: 10 300 − 250 − 1 412,13 = 8 637,87 → 8 638; 1 036,56 − 300 → 737
+    assert_eq!(m.details.revenue, Money::zl(10_300));
+    assert_eq!(m.amount(K::Pit), Money::zl(737));
+    // Netto: 10 000 − 1 412,13 − 799,91 − 737 − 50 (dopłata) = 7 000,96
+    assert_eq!(m.net(), Money::zl_gr(7000, 96));
+    assert_eq!(m.amount_by(K::Benefits, Payer::Employer), Money::zl(300));
+    assert_eq!(m.amount_by(K::Benefits, Payer::Worker), Money::zl(50));
+    // Pracodawca: 1 005,28 + 669,50 + 172,01 + 252,35 + 10,30 = 2 109,44; + benefit 300
+    assert_eq!(m.total_cost(), Money::zl_gr(12_409, 44));
+}
+
+#[test]
+fn uop_ikze_full_limit_saves_12_percent() {
+    use salary_core::{IkzeInput, IkzeLimit};
+    let p = TaxYear::Y2026.params();
+    let base = compute_year(&uop(10_000, TaxYear::Y2026), p);
+    let mut i = uop(10_000, TaxYear::Y2026);
+    i.ikze = IkzeInput { enabled: true, yearly: Money::zl(50_000), limit: IkzeLimit::Standard };
+    let y = compute_year(&i, p);
+    // Wpłata ograniczona limitem 1,2 × 9 420 = 11 304; ulga ≈ 12% × 11 304 = 1 356,48
+    assert_eq!(y.amount(K::Ikze), Money::zl(11_304));
+    assert_eq!(y.details_sum().ikze_deducted, Money::zl(11_304));
+    let saved = base.amount(K::Pit) - y.amount(K::Pit);
+    assert!((saved - Money::zl_gr(1356, 48)).as_grosze().abs() <= 12 * 100, "{saved}");
+    // Netto (gotówka) = netto bez IKZE − wpłaty + oszczędność podatku
+    assert_eq!(y.net(), base.net() - Money::zl(11_304) + saved);
+    assert_eq!(y.total_cost(), base.total_cost());
+}
+
+#[test]
+fn ikze_never_makes_net_negative_and_components_sum() {
+    use salary_core::{IkzeInput, IkzeLimit};
+    let p = TaxYear::Y2026.params();
+    // (Przy brutto 0 i benefitach netto jest ujemne już przez ZUS od benefitów.)
+    for gross in [500, 1500, 4806, 30_000] {
+        for contract in [Uop, Zlecenie] {
+            let mut i = EmploymentInput::new(contract, Money::zl(gross), p);
+            i.benefits = Money::zl(200);
+            i.ikze = IkzeInput { enabled: true, yearly: Money::zl(1_000_000), limit: IkzeLimit::Business };
+            for m in &compute_year(&i, p).months {
+                assert!(m.net() >= Money::ZERO, "{contract:?} {gross}: {}", m.net());
+                assert!(m.details.ikze_deducted <= m.amount(K::Ikze));
+                let worker: Money = m.components.iter().filter(|c| c.payer == Payer::Worker).map(|c| c.amount).sum();
+                assert_eq!(worker, m.gross, "{contract:?} {gross}");
+            }
+        }
+    }
+}
