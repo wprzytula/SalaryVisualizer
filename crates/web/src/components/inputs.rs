@@ -139,7 +139,7 @@ fn EmploymentControls(zlecenie: bool) -> impl IntoView {
                 min=0.0
                 max=3_000.0
                 step=10.0
-                hint="Część finansowana przez pracodawcę (karta sportowa, pakiet medyczny…). Nie dostajesz jej w gotówce, ale płacisz od niej ZUS, składkę zdrowotną i podatek."
+                hint="Kwota z paska płacowej (przychód z benefitu): cena, jaką płaci pracodawca, z VAT, bez Twojej dopłaty. Nie dostajesz jej w gotówce, ale płacisz od niej ZUS, składkę zdrowotną i podatek."
             />
             <Slider
                 label="Twoja dopłata do benefitów"

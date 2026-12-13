@@ -16,7 +16,10 @@ pub fn App() -> impl IntoView {
 
     view! {
         <header>
-            <h1>"Wizualizator wynagrodzeń"</h1>
+            <div class="header-top">
+                <h1>"Wizualizator wynagrodzeń"</h1>
+                <crate::theme::ThemeButton />
+            </div>
             <nav class="tabs">
                 {Mode::ALL
                     .iter()
