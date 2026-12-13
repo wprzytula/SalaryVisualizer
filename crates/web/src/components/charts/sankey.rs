@@ -315,7 +315,7 @@ pub fn Sankey(
                 })
                 .collect_view();
             view! {
-                <svg class="sankey" viewBox=format!("0 0 {W} {height:.0}") role="img">
+                <svg class="sankey chart" viewBox=format!("0 0 {W} {height:.0}") role="img">
                     {link_views}
                     <rect x=COL0_X y=src_top width=NODE_W height=src_h class="sankey-node" />
                     <text x=COL0_X - 10.0 y=height / 2.0 - 3.0 text-anchor="end" class="sankey-label">

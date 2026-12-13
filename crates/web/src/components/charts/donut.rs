@@ -31,7 +31,7 @@ pub fn Donut(
 ) -> impl IntoView {
     let tip = use_tooltip();
     view! {
-        <svg class="donut" viewBox="0 0 200 200" role="img">
+        <svg class="donut chart" viewBox="0 0 200 200" role="img">
             {move || {
                 let segs = segments.get();
                 let total: Money = segs.iter().map(|s| s.value).sum();

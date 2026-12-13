@@ -10,6 +10,7 @@ use super::charts::sankey::Sankey;
 use super::charts::stacked_bar::StackedBar;
 use super::charts::{fmt_pct, group_segments, has_employer, pct, segments};
 use super::controls::Choice;
+use crate::export::{CsvDownload, SvgDownload, csv_money};
 use crate::i18n::pl;
 use crate::state::{Inputs, Mode};
 
@@ -65,6 +66,7 @@ pub fn Results() -> impl IntoView {
         <div class="results">
             <SummaryCards year=year is_b2b=is_b2b />
             <section class="card">
+                <div class="card-head">
                 <h2>
                     {move || {
                         if yearly.get() {
@@ -74,6 +76,8 @@ pub fn Results() -> impl IntoView {
                         }
                     }}
                 </h2>
+                <SvgDownload name="przeplyw-pieniedzy" />
+                </div>
                 <Sankey
                     components=avg
                     source_label=Signal::derive(move || {
@@ -120,7 +124,10 @@ pub fn Results() -> impl IntoView {
             </section>
             <div class="row">
                 <section class="card">
-                    <h2>"Struktura"</h2>
+                    <div class="card-head">
+                        <h2>"Struktura"</h2>
+                        <SvgDownload name="struktura" />
+                    </div>
                     <Donut
                         segments=segs
                         center_label=Signal::derive(|| "na rękę".to_string())
@@ -130,7 +137,10 @@ pub fn Results() -> impl IntoView {
                     />
                 </section>
                 <section class="card grow">
-                    <h2>"Miesiąc po miesiącu"</h2>
+                    <div class="card-head">
+                        <h2>"Miesiąc po miesiącu"</h2>
+                        <SvgDownload name="miesiac-po-miesiacu" />
+                    </div>
                     <p class="sub">
                         "32% — próg podatkowy przekroczony; 30× — osiągnięty limit składek emerytalno-rentowych; 50%↓ — wyczerpany limit kosztów autorskich."
                     </p>
@@ -138,7 +148,10 @@ pub fn Results() -> impl IntoView {
                 </section>
             </div>
             <section class="card">
-                <h2>"Na rękę a wysokość wynagrodzenia"</h2>
+                <div class="card-head">
+                    <h2>"Na rękę a wysokość wynagrodzenia"</h2>
+                    <SvgDownload name="netto-a-brutto" />
+                </div>
                 <NetCurve
                     points=curve
                     current_x=current_x
@@ -247,6 +260,7 @@ fn MonthTable(#[prop(into)] year: Signal<YearBreakdown>, #[prop(into)] with_paye
             <details>
                 <summary>
                     <h2>"Tabela miesięczna"</h2>
+                    <CsvDownload name="tabela-miesieczna" rows=Callback::new(move |_| year.with_untracked(|y| table_csv(y, with_payer.get_untracked()))) />
                 </summary>
                 <div class="table-wrap">
                     {move || {
@@ -333,4 +347,36 @@ fn MonthTable(#[prop(into)] year: Signal<YearBreakdown>, #[prop(into)] with_paye
             </details>
         </section>
     }
+}
+
+/// Tabela miesięczna jako wiersze CSV.
+fn table_csv(y: &YearBreakdown, wp: bool) -> Vec<Vec<String>> {
+    let mut rows = Vec::new();
+    let mut head = vec![String::new()];
+    head.extend(pl::MONTHS_FULL.iter().map(|m| m.to_string()));
+    head.push("Rok".into());
+    rows.push(head);
+    let mut line = |label: String, vals: Vec<Money>, sum: Money| {
+        let mut r = vec![label];
+        r.extend(vals.into_iter().map(csv_money));
+        r.push(csv_money(sum));
+        rows.push(r);
+    };
+    line("Brutto / przychód".into(), y.months.iter().map(|m| m.gross).collect(), y.gross());
+    for t in y.totals() {
+        line(pl::component(t.kind, t.payer, wp), y.months.iter().map(|m| m.amount_by(t.kind, t.payer)).collect(), t.amount);
+    }
+    line("Koszt całkowity".into(), y.months.iter().map(|m| m.total_cost()).collect(), y.total_cost());
+    let d = y.details_sum();
+    let details: [(&str, fn(&salary_core::TaxDetails) -> Money); 5] = [
+        ("Koszty uzyskania (zwykłe)", |d| d.kup_standard),
+        ("Koszty autorskie 50%", |d| d.kup_creative),
+        ("Przychód zwolniony (ulga dla młodych)", |d| d.exempt_revenue),
+        ("Odliczenie IKZE", |d| d.ikze_deducted),
+        ("Podstawa opodatkowania", |d| d.tax_base),
+    ];
+    for (label, f) in details {
+        line(label.into(), y.months.iter().map(|m| f(&m.details)).collect(), f(&d));
+    }
+    rows
 }

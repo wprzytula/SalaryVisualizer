@@ -9,6 +9,8 @@ enum Theme {
     Auto,
     Light,
     Dark,
+    /// Czysta czerń — dla ekranów OLED.
+    Oled,
 }
 
 impl Theme {
@@ -17,6 +19,7 @@ impl Theme {
             Theme::Auto => "",
             Theme::Light => "light",
             Theme::Dark => "dark",
+            Theme::Oled => "oled",
         }
     }
     fn label(self) -> &'static str {
@@ -24,13 +27,15 @@ impl Theme {
             Theme::Auto => "◐ Motyw: auto",
             Theme::Light => "☀ Motyw: jasny",
             Theme::Dark => "☾ Motyw: ciemny",
+            Theme::Oled => "● Motyw: OLED",
         }
     }
     fn next(self) -> Self {
         match self {
             Theme::Auto => Theme::Light,
             Theme::Light => Theme::Dark,
-            Theme::Dark => Theme::Auto,
+            Theme::Dark => Theme::Oled,
+            Theme::Oled => Theme::Auto,
         }
     }
 }
@@ -56,6 +61,7 @@ pub fn ThemeButton() -> impl IntoView {
     let initial = match storage().and_then(|s| s.get_item(KEY).ok().flatten()).as_deref() {
         Some("light") => Theme::Light,
         Some("dark") => Theme::Dark,
+        Some("oled") => Theme::Oled,
         _ => Theme::Auto,
     };
     let theme = RwSignal::new(initial);
@@ -63,7 +69,7 @@ pub fn ThemeButton() -> impl IntoView {
     view! {
         <button
             class="theme-btn"
-            title="Przełącz motyw: auto (wg systemu) → jasny → ciemny"
+            title="Przełącz motyw: auto (wg systemu) → jasny → ciemny → OLED (czysta czerń)"
             on:click=move |_| theme.update(|t| *t = t.next())
         >
             {move || theme.get().label()}

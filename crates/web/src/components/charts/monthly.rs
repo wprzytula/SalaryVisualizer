@@ -45,7 +45,7 @@ pub fn MonthlyChart(
 ) -> impl IntoView {
     let tip = use_tooltip();
     view! {
-        <svg class="monthly" viewBox=format!("0 0 {W} {H}") role="img">
+        <svg class="monthly chart" viewBox=format!("0 0 {W} {H}") role="img">
             {move || {
                 let y = year.get();
                 let wp = with_payer.get();

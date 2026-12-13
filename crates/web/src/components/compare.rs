@@ -7,6 +7,7 @@ use salary_core::{Component, ComponentKind, Money};
 use super::charts::{fmt_pct, group_segments, has_employer, pct, seg_tip, segments};
 use super::tooltip::use_tooltip;
 use super::controls::Choice;
+use crate::export::{CsvDownload, csv_money};
 use crate::i18n::pl;
 use crate::state::Inputs;
 
@@ -137,7 +138,13 @@ pub fn Compare() -> impl IntoView {
                 </ul>
             </section>
             <section class="card">
-                <h2>"Zestawienie roczne"</h2>
+                <div class="card-head">
+                    <h2>"Zestawienie roczne"</h2>
+                    <CsvDownload
+                        name="porownanie"
+                        rows=Callback::new(move |_| rows.with_untracked(|rs| compare_csv(rs)))
+                    />
+                </div>
                 <div class="table-wrap">
                     <table>
                         <thead>
@@ -185,4 +192,35 @@ pub fn Compare() -> impl IntoView {
             </section>
         </div>
     }
+}
+
+fn compare_csv(rows: &[CompareRow]) -> Vec<Vec<String>> {
+    let mut out = vec![
+        [
+            "Forma",
+            "Koszt roczny",
+            "Brutto / przychód mies.",
+            "Na rękę mies.",
+            "Na rękę rocznie",
+            "Dni pracy",
+            "Netto za dzień pracy",
+            "Emerytalna rocznie",
+        ]
+        .map(String::from)
+        .to_vec(),
+    ];
+    for r in rows {
+        let y = &r.year;
+        out.push(vec![
+            variant_label(r.variant),
+            csv_money(y.total_cost()),
+            csv_money(y.gross().mul_frac(1, 12)),
+            csv_money(y.net().mul_frac(1, 12)),
+            csv_money(y.net()),
+            r.worked_days.to_string(),
+            csv_money(r.net_per_worked_day()),
+            csv_money(y.amount(ComponentKind::Pension)),
+        ]);
+    }
+    out
 }

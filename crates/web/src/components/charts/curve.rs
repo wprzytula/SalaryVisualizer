@@ -87,7 +87,7 @@ pub fn NetCurve(
 
     view! {
         <svg
-            class="curve"
+            class="curve chart"
             viewBox=format!("0 0 {W} {H}")
             role="img"
             node_ref=svg_ref

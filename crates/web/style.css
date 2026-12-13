@@ -323,3 +323,28 @@ button.mini:disabled { opacity: 0.5; cursor: default; }
 .sankey-icon { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .sankey-dest { cursor: default; }
 .sankey-dest:hover text.sankey-label { text-decoration: underline; }
+
+/* eksport i druk */
+.card-head h2 { margin-right: auto; }
+details summary .export { margin-left: 0.75rem; vertical-align: middle; }
+@media print {
+  header .tabs, .theme-btn, .panel, .export, .head-controls, footer, .tooltip { display: none !important; }
+  .layout { grid-template-columns: 1fr; padding: 0; }
+  header { position: static; border: none; }
+  .card, .stat { break-inside: avoid; box-shadow: none; }
+  :root { --bg: #fff; }
+}
+
+/* motyw OLED: czysta czerń, karty wyróżnione tylko cienką ramką */
+:root[data-theme="oled"] {
+  --bg: #000000;
+  --card: #000000;
+  --text: #e6e6e6;
+  --muted: #8c8c8c;
+  --border: #262626;
+  --sum-bg: #0d0d0d;
+  --input-bg: #000000;
+  --tip-bg: rgba(28, 28, 28, 0.98);
+  color-scheme: dark;
+}
+:root[data-theme="oled"] .tooltip { border: 1px solid #333; }
