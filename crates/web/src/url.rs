@@ -38,6 +38,8 @@ pub fn to_hash(i: &Inputs) -> String {
         format!("m={mode}"),
         format!("g={}", zl(e.gross)),
         format!("cs={}", e.creative_share.0),
+        format!("kup={}", b(i.creative_on)),
+        format!("ben={}", b(i.benefits_on)),
         format!("pit2={}", b(e.pit2)),
         format!("dj={}", b(e.commuting)),
         format!("u26={}", b(e.under26)),
@@ -78,6 +80,7 @@ pub fn to_hash(i: &Inputs) -> String {
 
 pub fn from_hash(hash: &str) -> Inputs {
     let mut i = Inputs::default();
+    let (mut kup, mut ben) = (None, None);
     for pair in hash.trim_start_matches('#').split('&') {
         let Some((k, v)) = pair.split_once('=') else { continue };
         let money = || v.parse::<f64>().ok().map(|x| Money::grosze((x * 100.0).round() as i64));
@@ -133,6 +136,8 @@ pub fn from_hash(hash: &str) -> Inputs {
             "off" => i.b2b_days_off = v.parse().unwrap_or(i.b2b_days_off),
             "lr" => i.compare_lump_rate = rate().unwrap_or(i.compare_lump_rate),
             "grp" => i.grouped = flag(),
+            "kup" => kup = Some(flag()),
+            "ben" => ben = Some(flag()),
             "rok" => i.yearly = flag(),
             "zlh" => i.zl_hourly = flag(),
             "zlr" => i.zl_rate = money().unwrap_or(i.zl_rate).clamp_non_negative(),
@@ -152,6 +157,9 @@ pub fn from_hash(hash: &str) -> Inputs {
             _ => {}
         }
     }
+    // Starsze linki nie mają przełączników — wnioskujemy z kwot.
+    i.creative_on = kup.unwrap_or(i.emp.creative_share > Rate::ZERO);
+    i.benefits_on = ben.unwrap_or(i.emp.benefits > Money::ZERO || i.emp.benefit_copay > Money::ZERO);
     i
 }
 

@@ -44,6 +44,10 @@ pub struct Inputs {
     pub grouped: bool,
     /// Pasek i pierścień: wartości roczne zamiast przeciętnego miesiąca.
     pub yearly: bool,
+    /// Koszty autorskie 50% włączone (udział twórczy w `emp.creative_share`).
+    pub creative_on: bool,
+    /// Benefity od pracodawcy włączone (kwoty w `emp.benefits`, `emp.benefit_copay`).
+    pub benefits_on: bool,
     /// Porównanie przy tym samym koszcie albo tym samym netto.
     pub compare_basis: CompareBasis,
     /// Zlecenie: stawka godzinowa zamiast miesięcznej.
@@ -83,6 +87,8 @@ impl Default for Inputs {
             grouped: false,
             yearly: false,
             compare_basis: CompareBasis::SameCost,
+            creative_on: false,
+            benefits_on: false,
             proj_years: 30,
             proj_return: Rate::pct(3),
             proj_zus: Rate::pct(2),
@@ -105,7 +111,16 @@ impl Inputs {
         } else {
             self.emp.gross
         };
-        EmploymentInput { contract, gross, ikze: self.ikze, ..self.emp.clone() }
+        let mut e = EmploymentInput { contract, gross, ikze: self.ikze, ..self.emp.clone() };
+        // Wyłączone opcje nie wpływają na wynik, ale ich ustawienia zostają zapamiętane.
+        if !self.creative_on {
+            e.creative_share = Rate::ZERO;
+        }
+        if !self.benefits_on {
+            e.benefits = Money::ZERO;
+            e.benefit_copay = Money::ZERO;
+        }
+        e
     }
 
     pub fn b2b(&self) -> B2bInput {

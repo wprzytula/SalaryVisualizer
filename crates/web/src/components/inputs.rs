@@ -84,16 +84,7 @@ fn EmploymentControls(zlecenie: bool) -> impl IntoView {
                 }
                     .into_any()
             }}
-            <Slider
-                label="Udział pracy twórczej (koszty autorskie 50%)"
-                value=field(inputs, |i| rate_to_pct(i.emp.creative_share))
-                on_change=setter(inputs, |i, v| i.emp.creative_share = pct_to_rate(v))
-                min=0.0
-                max=100.0
-                step=5.0
-                unit="%"
-                hint="Część wynagrodzenia za przeniesienie praw autorskich. Roczny limit kosztów: 120 000 zł."
-            />
+            <CreativeControls />
         </section>
         <section>
             <h3>"Podatek"</h3>
@@ -140,6 +131,13 @@ fn EmploymentControls(zlecenie: bool) -> impl IntoView {
             })}
         <section>
             <h3>"Benefity od pracodawcy"</h3>
+            <Toggle
+                label="Mam benefity od pracodawcy"
+                value=field(inputs, |i| i.benefits_on)
+                on_change=setter(inputs, |i, v| i.benefits_on = v)
+                hint="Karta sportowa, pakiet medyczny itp. — opodatkowane i oskładkowane, choć nie dostajesz ich w gotówce."
+            />
+            <Show when=move || inputs.with(|i| i.benefits_on)>
             <Slider
                 label="Wartość benefitów miesięcznie"
                 value=field(inputs, |i| money_to_f64(i.emp.benefits))
@@ -158,6 +156,7 @@ fn EmploymentControls(zlecenie: bool) -> impl IntoView {
                 step=10.0
                 hint="Potrącana z wynagrodzenia netto."
             />
+            </Show>
         </section>
         <IkzeControls />
         <section>
@@ -168,6 +167,7 @@ fn EmploymentControls(zlecenie: bool) -> impl IntoView {
                 on_change=setter(inputs, |i, v| i.emp.ppk = v)
                 disabled=student
             />
+            <Show when=move || !ppk_off.get()>
             <Slider
                 label="Wpłata pracownika"
                 value=field(inputs, |i| rate_to_pct(i.emp.ppk_worker))
@@ -189,6 +189,7 @@ fn EmploymentControls(zlecenie: bool) -> impl IntoView {
                 disabled=ppk_off
                 hint="Wpłata pracodawcy jest przychodem pracownika — zwiększa podatek."
             />
+            </Show>
         </section>
         <section>
             <h3>"Pracodawca"</h3>
@@ -404,6 +405,7 @@ fn IkzeControls() -> impl IntoView {
                 on_change=setter(inputs, |i, v| i.ikze.enabled = v)
                 hint="Wpłaty odliczasz od dochodu (na ryczałcie — od przychodu), więc płacisz niższy podatek. W praktyce ulga wraca jako zwrot w zeznaniu rocznym; tu rozkładamy ją na miesiące."
             />
+            <Show when=move || !off.get()>
             {move || {
                 view! {
                     <Choice
@@ -449,7 +451,42 @@ fn IkzeControls() -> impl IntoView {
                     }}
                 </span>
             </div>
+            </Show>
         </section>
+    }
+}
+
+/// Koszty autorskie 50%: przełącznik i — gdy włączony — udział pracy twórczej.
+#[component]
+fn CreativeControls() -> impl IntoView {
+    let inputs = expect_context::<RwSignal<Inputs>>();
+    view! {
+        <Toggle
+            label="Koszty autorskie 50% — praca twórcza"
+            value=field(inputs, |i| i.creative_on)
+            on_change=setter(
+                inputs,
+                |i, v| {
+                    i.creative_on = v;
+                    if v && i.emp.creative_share == Rate::ZERO {
+                        i.emp.creative_share = Rate::FULL;
+                    }
+                },
+            )
+            hint="Wynagrodzenie za przeniesienie praw autorskich (np. programowanie, projektowanie)."
+        />
+        <Show when=move || inputs.with(|i| i.creative_on)>
+            <Slider
+                label="Udział pracy twórczej"
+                value=field(inputs, |i| rate_to_pct(i.emp.creative_share))
+                on_change=setter(inputs, |i, v| i.emp.creative_share = pct_to_rate(v))
+                min=0.0
+                max=100.0
+                step=5.0
+                unit="%"
+                hint="Część wynagrodzenia objęta kosztami 50%. Roczny limit kosztów: 120 000 zł."
+            />
+        </Show>
     }
 }
 
@@ -492,15 +529,7 @@ fn CompareControls() -> impl IntoView {
                 unit="dni"
                 hint="Urlop i choroba, za które na B2B nie wystawisz faktury."
             />
-            <Slider
-                label="Udział pracy twórczej (UoP i zlecenie)"
-                value=field(inputs, |i| rate_to_pct(i.emp.creative_share))
-                on_change=setter(inputs, |i, v| i.emp.creative_share = pct_to_rate(v))
-                min=0.0
-                max=100.0
-                step=5.0
-                unit="%"
-            />
+            <CreativeControls />
         </section>
         <section>
             <h3>"B2B"</h3>
